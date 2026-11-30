@@ -64,6 +64,36 @@ export function ruleToFormState(
   };
 }
 
+/**
+ * RC42: DOM controls are the source of truth at submission time.
+ * Browser automation and native input changes can leave React state stale
+ * while displaying different values. Fail closed on missing controls.
+ */
+export function readSubmittedAvailabilityRuleForm(
+  data: FormData,
+  current: AvailabilityRuleFormState,
+  options: { hasDoctorSelector: boolean },
+): AvailabilityRuleFormState {
+  const required = (name: string): string => {
+    const value = data.get(name);
+    if (typeof value !== "string") {
+      throw new Error(`Falta el campo de agenda: ${name}`);
+    }
+    return value;
+  };
+  return {
+    dayOfWeek: Number(required("dayOfWeek")),
+    startTime: required("startTime"),
+    endTime: required("endTime"),
+    effectiveFrom: required("effectiveFrom"),
+    effectiveUntil: required("effectiveUntil"),
+    isActive: data.has("isActive"),
+    doctorId: options.hasDoctorSelector
+      ? required("doctorId")
+      : current.doctorId,
+  };
+}
+
 export type RuleFormValidation = {
   ok: boolean;
   errors: string[];
@@ -78,7 +108,7 @@ export function validateAvailabilityRuleForm(
   options: { requireDoctorId: boolean },
 ): RuleFormValidation {
   const errors: string[] = [];
-  if (form.dayOfWeek < 0 || form.dayOfWeek > 6) {
+  if (!Number.isInteger(form.dayOfWeek) || form.dayOfWeek < 0 || form.dayOfWeek > 6) {
     errors.push("Día de la semana inválido");
   }
   const startMinutes = clockToMinutes(form.startTime);
