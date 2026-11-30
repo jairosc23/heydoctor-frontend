@@ -5,6 +5,7 @@ import {
   emptyAvailabilityRuleForm,
   minutesToClock,
   ruleToFormState,
+  readSubmittedAvailabilityRuleForm,
   validateAvailabilityRuleForm,
 } from "./availability-rule-form";
 
@@ -47,6 +48,62 @@ describe("availability-rule-form (Agenda Enterprise Phase 2)", () => {
       isActive: false,
       doctorId: "d1",
     });
+  });
+
+  it("RC42 uses submitted DOM times/dates rather than stale React defaults", () => {
+    const stale = emptyAvailabilityRuleForm("");
+    const data = new FormData();
+    data.set("dayOfWeek", "1");
+    data.set("doctorId", "00e4a113-788b-4fec-8b19-b783b18eff27");
+    data.set("startTime", "20:00");
+    data.set("endTime", "22:00");
+    data.set("effectiveFrom", "2026-12-01");
+    data.set("effectiveUntil", "2026-12-31");
+    data.set("isActive", "on");
+    const actual = readSubmittedAvailabilityRuleForm(data, stale, {
+      hasDoctorSelector: true,
+    });
+    const result = validateAvailabilityRuleForm(actual, {
+      requireDoctorId: true,
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.payload, {
+      dayOfWeek: 1,
+      startMinutes: 1200,
+      endMinutes: 1320,
+      effectiveFrom: "2026-12-01",
+      effectiveUntil: "2026-12-31",
+      isActive: true,
+      doctorId: "00e4a113-788b-4fec-8b19-b783b18eff27",
+    });
+  });
+
+  it("RC42 fails closed if submitted date/time controls are absent", () => {
+    const data = new FormData();
+    data.set("startTime", "20:00");
+    assert.throws(
+      () => readSubmittedAvailabilityRuleForm(data, emptyAvailabilityRuleForm(), {
+        hasDoctorSelector: true,
+      }),
+      /Falta el campo de agenda/,
+    );
+  });
+
+  it("RC42 preserves physician identity while editing and tracks unchecked isActive", () => {
+    const data = new FormData();
+    data.set("dayOfWeek", "6");
+    data.set("startTime", "15:00");
+    data.set("endTime", "19:00");
+    data.set("effectiveFrom", "2026-12-01");
+    data.set("effectiveUntil", "2026-12-31");
+    const actual = readSubmittedAvailabilityRuleForm(
+      data,
+      emptyAvailabilityRuleForm("doctor-existing"),
+      { hasDoctorSelector: false },
+    );
+    assert.equal(actual.doctorId, "doctor-existing");
+    assert.equal(actual.isActive, false);
+    assert.equal(validateAvailabilityRuleForm(actual, {requireDoctorId: false}).payload?.startMinutes, 900);
   });
 
   it("maps rule entity to form state", () => {
