@@ -159,7 +159,7 @@ export function AgendaAvailabilityRulesPanel({
     setFormOpen(true);
   };
 
-  const onSubmit = (e: React.FormEvent) => {
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     // RC42: never submit a stale React snapshot when DOM controls show
     // different times/dates (e.g. native input/automation interactions).
@@ -195,7 +195,7 @@ export function AgendaAvailabilityRulesPanel({
     const clock = (minutes: number) =>
       `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
     const approved = window.confirm(
-      `Crear regla de disponibilidad para médico ${payload.doctorId ?? "actual"}?\\n` +
+      `Crear regla de disponibilidad para médico ${payload.doctorId ?? "actual"}?\n` +
       `Día ${dayLabel(payload.dayOfWeek)} · ${clock(payload.startMinutes)}–${clock(payload.endMinutes)}\\n` +
       `Vigencia ${payload.effectiveFrom ?? "SIN INICIO"} → ${payload.effectiveUntil ?? "SIN FIN"}\\n` +
       `Estado ${payload.isActive ? "ACTIVA" : "INACTIVA"}`,
