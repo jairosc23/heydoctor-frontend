@@ -9,6 +9,7 @@ import {
   DAY_OF_WEEK_OPTIONS,
   emptyAvailabilityRuleForm,
   ruleToFormState,
+  readSubmittedAvailabilityRuleForm,
   validateAvailabilityRuleForm,
   type AvailabilityRuleFormState,
 } from "@/lib/agenda/availability-rule-form";
@@ -160,7 +161,22 @@ export function AgendaAvailabilityRulesPanel({
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const validated = validateAvailabilityRuleForm(form, {
+    // RC42: never submit a stale React snapshot when DOM controls show
+    // different times/dates (e.g. native input/automation interactions).
+    let submitted: AvailabilityRuleFormState;
+    try {
+      submitted = readSubmittedAvailabilityRuleForm(
+        new FormData(e.currentTarget),
+        form,
+        { hasDoctorSelector: isAdmin && !editing },
+      );
+    } catch (error) {
+      setFormErrors([
+        error instanceof Error ? error.message : "Formulario incompleto",
+      ]);
+      return;
+    }
+    const validated = validateAvailabilityRuleForm(submitted, {
       requireDoctorId: isAdmin && !editing,
     });
     if (!validated.ok || !validated.payload) {
@@ -173,7 +189,19 @@ export function AgendaAvailabilityRulesPanel({
       updateMut.mutate({ id: editing.id, payload: patch });
       return;
     }
-    createMut.mutate(validated.payload);
+    const payload = validated.payload;
+    // Human-readable write barrier: confirm the actual validated payload,
+    // not the prior React state or an unverified visual preview.
+    const clock = (minutes: number) =>
+      `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+    const approved = window.confirm(
+      `Crear regla de disponibilidad para médico ${payload.doctorId ?? "actual"}?\\n` +
+      `Día ${dayLabel(payload.dayOfWeek)} · ${clock(payload.startMinutes)}–${clock(payload.endMinutes)}\\n` +
+      `Vigencia ${payload.effectiveFrom ?? "SIN INICIO"} → ${payload.effectiveUntil ?? "SIN FIN"}\\n` +
+      `Estado ${payload.isActive ? "ACTIVA" : "INACTIVA"}`,
+    );
+    if (!approved) return;
+    createMut.mutate(payload);
   };
 
   const dayLabel = (dow: number) =>
@@ -328,6 +356,7 @@ export function AgendaAvailabilityRulesPanel({
               Día
               <select
                 className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
+                name="dayOfWeek"
                 value={form.dayOfWeek}
                 onChange={(e) =>
                   setForm((f) => ({
@@ -348,7 +377,8 @@ export function AgendaAvailabilityRulesPanel({
                 Médico
                 <select
                   className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
-                  value={form.doctorId}
+                  name="doctorId"
+                value={form.doctorId}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, doctorId: e.target.value }))
                   }
@@ -369,6 +399,7 @@ export function AgendaAvailabilityRulesPanel({
               <input
                 type="time"
                 className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
+                name="startTime"
                 value={form.startTime}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, startTime: e.target.value }))
@@ -380,6 +411,7 @@ export function AgendaAvailabilityRulesPanel({
               <input
                 type="time"
                 className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
+                name="endTime"
                 value={form.endTime}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, endTime: e.target.value }))
@@ -391,6 +423,7 @@ export function AgendaAvailabilityRulesPanel({
               <input
                 type="date"
                 className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
+                name="effectiveFrom"
                 value={form.effectiveFrom}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, effectiveFrom: e.target.value }))
@@ -402,6 +435,7 @@ export function AgendaAvailabilityRulesPanel({
               <input
                 type="date"
                 className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
+                name="effectiveUntil"
                 value={form.effectiveUntil}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, effectiveUntil: e.target.value }))
@@ -412,6 +446,7 @@ export function AgendaAvailabilityRulesPanel({
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
             <input
               type="checkbox"
+              name="isActive"
               checked={form.isActive}
               onChange={(e) =>
                 setForm((f) => ({ ...f, isActive: e.target.checked }))
