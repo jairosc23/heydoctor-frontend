@@ -1,5 +1,6 @@
 "use client";
 
+import { RecoveryForm } from "./recovery-form";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -16,6 +17,7 @@ import { paymentIdFromReturnHash, takeCheckoutReturn } from "@/lib/services/chec
  */
 export default function PaymentReturnPage() {
   const router = useRouter();
+  const [order, setOrder] = useState("");
   const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
@@ -24,6 +26,7 @@ export default function PaymentReturnPage() {
     if (bookingToken) {
       router.replace(`/dr/booking/${encodeURIComponent(bookingToken)}`);
     } else {
+      setOrder(paymentId ?? "");
       setUnavailable(true);
     }
   }, [router]);
@@ -44,6 +47,7 @@ export default function PaymentReturnPage() {
         </p>
         {unavailable ? (
           <div className="mt-6 flex flex-col gap-3">
+            {process.env.NEXT_PUBLIC_BOOKING_RECOVERY_ENABLED === "true" && <RecoveryForm initialOrder={order} />}
             <Link href="/portal/citas" className="font-semibold text-primary underline">
               Recuperar acceso a mi teleconsulta
             </Link>
