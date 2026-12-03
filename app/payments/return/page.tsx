@@ -39,11 +39,14 @@ export default function PaymentReturnPage() {
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-primaryDark/70" role="status">
           {unavailable
-            ? "No pudimos recuperar la referencia de esta reserva en esta pestaña. Esto no significa que el pago haya fallado. Abre el enlace de seguimiento de tu reserva en el navegador donde la creaste o contacta soporte. No vuelvas a pagar."
+            ? "No pudimos recuperar la referencia de esta reserva en esta pestaña. Esto no significa que el pago haya fallado. Si tu reserva está vinculada al portal del paciente, inicia sesión y abre la cita. También puedes usar el enlace de seguimiento original. No vuelvas a pagar."
             : "El banco ha terminado el proceso de retorno. Comprobaremos el estado real del pago y de la cita en HeyDoctor."}
         </p>
         {unavailable ? (
           <div className="mt-6 flex flex-col gap-3">
+            <Link href="/portal/citas" className="font-semibold text-primary underline">
+              Recuperar acceso a mi teleconsulta
+            </Link>
             <Link href="/medicos" className="font-semibold text-primary underline">
               Volver al directorio de médicos
             </Link>
