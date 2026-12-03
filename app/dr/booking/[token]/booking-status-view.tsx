@@ -85,6 +85,10 @@ export function PublicBookingStatusView({
     try {
       const checkout = await startPublicBookingCheckout(token);
       if (checkout.paymentUrl) {
+        const { saveCheckoutReturn } = await import(
+          "@/lib/services/checkout-return-storage"
+        );
+        saveCheckoutReturn(checkout.paymentId, token);
         window.location.href = checkout.paymentUrl;
       }
     } catch (e) {
