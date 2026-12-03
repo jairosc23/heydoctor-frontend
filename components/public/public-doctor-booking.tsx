@@ -154,6 +154,12 @@ export function PublicDoctorBooking({
       try {
         const checkout = await startPublicBookingCheckout(booking.bookingToken);
         if (checkout.paymentUrl) {
+          // Preserve the private booking capability across the external bank
+          // redirect without sending it to Payku or putting it in a URL.
+          const { saveCheckoutReturn } = await import(
+            "@/lib/services/checkout-return-storage"
+          );
+          saveCheckoutReturn(checkout.paymentId, booking.bookingToken);
           window.location.href = checkout.paymentUrl;
           return;
         }
