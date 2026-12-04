@@ -178,6 +178,14 @@ describe("clinical overlay contract", () => {
     assert.doesNotMatch(actionMenu, /\bz-50\b/);
   });
 
+  it("keeps Signature-ready clinical content below Copilot without lowering the sidebar", () => {
+    const rail = readFileSync(join(ROOT, "app/panel/consultas/[id]/_components/ClinicalNavigationRail.tsx"), "utf8");
+    assert.match(rail, /data-overlay-layer="chrome"/);
+    assert.match(rail, /clinical-overlay-chrome/);
+    assert.doesNotMatch(rail, /clinical-overlay-navigation/);
+    assert.ok(CLINICAL_OVERLAY_Z.chrome < CLINICAL_OVERLAY_Z.drawers);
+  });
+
   it("defines only the six overlay tokens in CSS", () => {
     const css = readFileSync(join(ROOT, "app/globals.css"), "utf8");
     for (const layer of CLINICAL_OVERLAY_LAYER_ORDER) {
