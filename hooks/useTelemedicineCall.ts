@@ -1625,23 +1625,24 @@ export function useTelemedicineCall(
           onStatsSample: async ({ snap, lossRatio }) => {
             lastPacketLossRatioRef.current = lossRatio;
             lastStatsAtMsRef.current = Date.now();
+            // A disabled capture emits black frames at a deliberately low rate.
+            // That rate describes the source, not the available network capacity.
+            const cameraBitrate = capturedVideoTrackRef.current?.enabled && !screenShareTrackRef.current
+              ? snap.outboundBitrateBps
+              : undefined;
             const qualityInputs = {
               reconnecting: reconnectingIceRef.current,
               iceConnectionState: iceConnectionStateRef.current,
               lossRatio,
               rttMs: snap.roundTripTime,
-              outboundBitrateBps: snap.outboundBitrateBps,
+              outboundBitrateBps: cameraBitrate,
               videoSuspendedForNetwork: videoSuspendedByPolicyRef.current,
             };
             lastQualityInputsRef.current = qualityInputs;
             setConnectionQuality(deriveConnectionQuality(qualityInputs));
 
             const lowBitrate =
-              capturedVideoTrackRef.current?.enabled &&
-              !screenShareTrackRef.current &&
-              snap.outboundBitrateBps !== undefined &&
-              snap.outboundBitrateBps > 0 &&
-              snap.outboundBitrateBps < 100_000;
+              cameraBitrate !== undefined && cameraBitrate > 0 && cameraBitrate < 100_000;
 
             if (lossRatio > 0.12 || lowBitrate) {
               poorNetworkStreakRef.current += 1;
