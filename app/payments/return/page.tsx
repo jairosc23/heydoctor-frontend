@@ -47,9 +47,14 @@ export default function PaymentReturnPage() {
         </p>
         {unavailable ? (
           <div className="mt-6 flex flex-col gap-3">
-            {process.env.NEXT_PUBLIC_BOOKING_RECOVERY_ENABLED === "true" && <RecoveryForm initialOrder={order} />}
+            {process.env.NEXT_PUBLIC_BOOKING_RECOVERY_ENABLED === "true" && (
+              <section aria-labelledby="recover-without-account">
+                <h2 id="recover-without-account" className="mb-3 font-semibold">Recuperar mi reserva sin cuenta</h2>
+                <RecoveryForm initialOrder={order} />
+              </section>
+            )}
             <Link href="/portal/citas" className="font-semibold text-primary underline">
-              Recuperar acceso a mi teleconsulta
+              Ingresar al portal · Mis citas
             </Link>
             <Link href="/medicos" className="font-semibold text-primary underline">
               Volver al directorio de médicos
