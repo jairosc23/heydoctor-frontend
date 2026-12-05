@@ -96,6 +96,7 @@ async function run() {
       });
     }
   });
+  const heartbeat = setInterval(() => ns.to(room).emit("call-access-renewed", {consultationId:room}), 5000);
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   let browser;
   try {
@@ -226,6 +227,19 @@ async function run() {
       before = next;
     }
     await check(1600);
+    if (process.argv.includes("--close")) {
+      for (const page of pages) await page.evaluate(() => {
+        window.closingTracks = window.peers.at(-1).getSenders().map(s => s.track).filter(Boolean);
+      });
+      ns.to(room).emit("call-ended", {consultationId:room});
+      for (const page of pages) {
+        await page.waitForFunction(() => window.peers.at(-1).connectionState === "closed"
+          && ["audio","video"].every(kind => window.closingTracks.some(t => t.kind === kind && t.readyState === "ended")));
+      }
+      console.log(JSON.stringify({participants:2, audioPacketDeltas:before.map((b,i)=>b.audio-baseline[i].audio),
+        decodedFrameDeltas:before.map((b,i)=>b.frames-baseline[i].frames), closedPeerConnections:2, endedCaptureTracks:4}));
+      return;
+    }
     for (let i = 0; i < 2; i++)
       for (let cycle = 1; cycle <= 10; cycle++) {
         await pages[i].getByRole("button", { name: "Apagar cámara" }).click();
@@ -277,6 +291,7 @@ async function run() {
     console.log("reconnection", JSON.stringify(events));
   } finally {
     await browser?.close();
+    clearInterval(heartbeat);
     signaling.close();
     server.close();
   }

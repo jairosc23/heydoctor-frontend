@@ -145,13 +145,15 @@ export async function fetchPublicTeleconsultationByToken(
   const t = token.trim();
   if (!t) return null;
 
-  const url = `${getApiBase()}/public/teleconsultation/${encodeURIComponent(t)}`;
+  const url = `${getApiBase()}/public/teleconsultation/access`;
   let res: Response;
   try {
     res = await fetch(url, {
-      method: "GET",
+      method: "POST",
+      cache: "no-store",
+      redirect: "error",
       credentials: "omit",
-      headers: { Accept: "application/json" },
+      headers: { Accept: "application/json", Authorization: `Booking ${t}` },
     });
   } catch (e) {
     throw new GuestConsultationError(

@@ -46,7 +46,7 @@ describe("teleconsulta route boundary", () => {
       expect(screen.queryByText("Guest media mounted")).toBeNull();
     }
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/public\/teleconsultation\/test-invite$/),
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/public\/teleconsultation\/access$/),
       expect.objectContaining({ credentials: "omit" }));
     expect(state.clinic).not.toHaveBeenCalled();
     expect(state.consent).not.toHaveBeenCalled();

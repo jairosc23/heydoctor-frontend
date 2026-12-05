@@ -29,7 +29,7 @@ describe("phase 19A.1 clinical workspace closure", () => {
     const menu = source(ENCOUNTER_MENU);
 
     assert.match(page, /onShare=\{openWorkspaceShare\}/);
-    assert.match(page, /onStartTeleconsultation:\s*openWorkspaceShare/);
+    assert.match(page, /onStartTeleconsultation:\s*\(\) => requestNavigation/);
     assert.doesNotMatch(page, /handleStartCall/);
     assert.doesNotMatch(page, /\bstartCall\b/);
     assert.doesNotMatch(page, /router\.push\([^)]*teleconsulta/);

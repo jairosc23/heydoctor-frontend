@@ -1219,8 +1219,11 @@ export function useTelemedicineCall(
     ],
   );
 
+  const releaseRoomLease = useRef<(() => void) | null>(null);
   const endCall = useCallback(
     (options?: { reason?: "start_reset" | "effect_cleanup" | "hangup" }) => {
+      releaseRoomLease.current?.();
+      releaseRoomLease.current = null;
       detachMonitor();
       removeReconnectListener.current?.();
       removeReconnectListener.current = null;
@@ -1429,6 +1432,32 @@ export function useTelemedicineCall(
     }
 
     socketRef.current = socket;
+    let lease: ReturnType<typeof setTimeout>;
+    const terminate = () => {
+      if (socketRef.current !== socket) return;
+      endCall({ reason: "hangup" });
+      onError?.("La sesión de teleconsulta ha finalizado.");
+    };
+    const renew = (event: { consultationId: string }) => {
+      if (event.consultationId !== consultationId) return;
+      clearTimeout(lease);
+      lease = setTimeout(terminate, 30_000);
+    };
+    const closed = (event: { consultationId: string }) => {
+      if (event.consultationId === consultationId) terminate();
+    };
+    const disconnected = (reason: string) => {
+      if (reason === "io server disconnect") terminate();
+    };
+    socket.on("call-access-renewed", renew);
+    socket.on("call-ended", closed);
+    socket.on("disconnect", disconnected);
+    releaseRoomLease.current = () => {
+      clearTimeout(lease);
+      socket.off("call-access-renewed", renew);
+      socket.off("call-ended", closed);
+      socket.off("disconnect", disconnected);
+    };
 
     try {
       await new Promise<void>((resolve, reject) => {
@@ -1454,6 +1483,7 @@ export function useTelemedicineCall(
         });
       }
 
+      if (socketRef.current !== socket) return;
       const pc = new RTCPeerConnection(
         createProRtcConfiguration(
           iceConfig.iceServers,
@@ -1465,6 +1495,10 @@ export function useTelemedicineCall(
 
       const stream =
         await navigator.mediaDevices.getUserMedia(mediaConstraints);
+      if (pcRef.current !== pc) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       logLocalGetUserMediaOk(stream, logVideo);
       setLocalStream(stream);
 
@@ -1613,6 +1647,8 @@ export function useTelemedicineCall(
         await emitJoinConsultation(1);
       }
 
+      if (pcRef.current !== pc) return;
+      renew({ consultationId });
       stopStatsRef.current = createAdaptiveVideoMonitor(
         pc,
         () => videoSenderFor(pc),
@@ -1728,6 +1764,7 @@ export function useTelemedicineCall(
         await createInitialOfferIfNeeded("start_call_peer_present");
       }
     } catch (e) {
+      if (socketRef.current !== socket) return;
       const msg = humanizeCallError(e);
       onError?.(msg);
       endCall({ reason: "start_reset" });

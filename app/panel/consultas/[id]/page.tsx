@@ -1233,7 +1233,7 @@ export default function ConsultationDetailPage() {
           : "border-blue-200 bg-blue-50 text-blue-900";
 
   const documentHandlers: ActionBarHandlers = {
-    onStartTeleconsultation: openWorkspaceShare,
+    onStartTeleconsultation: () => requestNavigation(`/panel/consultas/${id}/teleconsulta`),
     onOpenPrescription: handleOpenPrescription,
     onGenerateInvoice: () => void handleGenerateInvoice(),
     onDownloadPdf: () => void handleDownloadPdf(),
