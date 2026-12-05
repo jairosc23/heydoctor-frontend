@@ -1013,6 +1013,7 @@ export function useTelemedicineCall(
   }, [localStream, recoverCamera]);
 
   const removeReconnectListener = useRef<(() => void) | null>(null);
+  const removeTerminalListener = useRef<(() => void) | null>(null);
 
   const attachSignalingHandlers = useCallback(
     (socket: Socket, pc: RTCPeerConnection) => {
@@ -1222,6 +1223,8 @@ export function useTelemedicineCall(
   const endCall = useCallback(
     (options?: { reason?: "start_reset" | "effect_cleanup" | "hangup" }) => {
       detachMonitor();
+      removeTerminalListener.current?.();
+      removeTerminalListener.current = null;
       removeReconnectListener.current?.();
       removeReconnectListener.current = null;
       reconnectingIceRef.current = false;
@@ -1429,6 +1432,25 @@ export function useTelemedicineCall(
     }
 
     socketRef.current = socket;
+    let terminated = false;
+    const terminate = () => {
+      if (socketRef.current !== socket || terminated) return;
+      terminated = true;
+      endCall({ reason: "hangup" });
+      onError?.("La sesión de teleconsulta ha finalizado.");
+    };
+    const onCompleted = (event: { consultationId?: string }) => {
+      if (event?.consultationId === consultationId) terminate();
+    };
+    const onDisconnect = (reason: string) => {
+      if (reason === "io server disconnect") terminate();
+    };
+    socket.on("consultation-ended", onCompleted);
+    socket.on("disconnect", onDisconnect);
+    removeTerminalListener.current = () => {
+      socket.off("consultation-ended", onCompleted);
+      socket.off("disconnect", onDisconnect);
+    };
 
     try {
       await new Promise<void>((resolve, reject) => {
@@ -1454,6 +1476,7 @@ export function useTelemedicineCall(
         });
       }
 
+      if (terminated || socketRef.current !== socket) throw new Error("Teleconsulta finalizada");
       const pc = new RTCPeerConnection(
         createProRtcConfiguration(
           iceConfig.iceServers,
@@ -1465,6 +1488,10 @@ export function useTelemedicineCall(
 
       const stream =
         await navigator.mediaDevices.getUserMedia(mediaConstraints);
+      if (terminated || socketRef.current !== socket || pcRef.current !== pc) {
+        stream.getTracks().forEach(track => track.stop());
+        throw new Error("Teleconsulta finalizada");
+      }
       logLocalGetUserMediaOk(stream, logVideo);
       setLocalStream(stream);
 
@@ -1507,6 +1534,7 @@ export function useTelemedicineCall(
 
       await prioritizeAudioOverVideo(pc, videoTierRef.current);
 
+      if (terminated || socketRef.current !== socket) throw new Error("Teleconsulta finalizada");
       attachSignalingHandlers(socket, pc);
 
       const emitJoinConsultation = (attempt: number) =>
