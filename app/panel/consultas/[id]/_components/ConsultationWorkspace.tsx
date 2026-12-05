@@ -149,9 +149,13 @@ export function ConsultationWorkspace({
     const signal = ordersPanelExpandSignal ?? 0;
     if (signal === lastShortcutSignal.current) return;
     lastShortcutSignal.current = signal;
-    if (!signal || actionWorkspaceEnabled || isNarrowViewport) return;
+    if (!signal || actionWorkspaceEnabled) return;
+    if (!isNarrowViewport) {
+      onTabChange("soap");
+      onLeftPaneTabChange("soap");
+    }
     setPendingSectionId(ENCOUNTER_OFFER_ID);
-  }, [ordersPanelExpandSignal, actionWorkspaceEnabled, isNarrowViewport]);
+  }, [ordersPanelExpandSignal, actionWorkspaceEnabled, isNarrowViewport, onTabChange, onLeftPaneTabChange]);
   const chartWithDisclosure = useMemo(() => {
     if (!encounterChart) return encounterChart;
     return {
