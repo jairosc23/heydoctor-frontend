@@ -35,6 +35,7 @@ import {
   type ClinicalNavigationSection,
 } from "./clinical-navigation-rail-model";
 import { useEncounterSectionNavigation } from "@/hooks/useEncounterSectionNavigation";
+import { navigateToEncounterSection } from "@/lib/encounter/navigation/section-navigation";
 import { useEncounterHotPathObservability } from "./useEncounterHotPathObservability";
 
 const EMPTY_NAV_SECTIONS: ClinicalNavigationSection[] = [];
@@ -45,6 +46,8 @@ const ENCOUNTER_SPLIT_BREAKPOINT_PX = 1280;
 const DESKTOP_MODULE_WIDTH = "mx-auto w-full xl:max-w-[1280px]";
 
 export type WorkspaceTab = "soap" | "orders" | "documents" | "chat";
+
+export type OrdersShortcutRequest = { tab: "prescriptions" | "lab"; sequence: number };
 
 export type { EncounterLeftPaneTab, EncounterRightPaneTab };
 
@@ -69,6 +72,7 @@ export interface ConsultationWorkspaceProps {
   ordersHighlight?: boolean;
   ordersRefreshKey?: number;
   ordersPanelExpandSignal?: number;
+  ordersShortcutRequest?: OrdersShortcutRequest | null;
   actionWorkspaceEnabled?: boolean;
   smartWorkspaceEnabled?: boolean;
   encounterChart?: ClinicalEncounterChartProps | null;
@@ -92,6 +96,7 @@ export function ConsultationWorkspace({
   ordersHighlight,
   ordersRefreshKey,
   ordersPanelExpandSignal,
+  ordersShortcutRequest,
   actionWorkspaceEnabled = false,
   smartWorkspaceEnabled = false,
   encounterChart,
@@ -144,6 +149,38 @@ export function ConsultationWorkspace({
     navigationSpySections,
     { enabled: Boolean(encounterChart) },
   );
+  // A toolbar click is a distinct request, not a generic expand/refresh signal.
+  // Only acknowledge it after the selected module is actually mounted.
+  const consumedShortcut = useRef(0);
+  useEffect(() => {
+    if (!ordersShortcutRequest || consumedShortcut.current === ordersShortcutRequest.sequence) return;
+    const { tab, sequence } = ordersShortcutRequest;
+    if (ordersSubTab !== tab) return;
+    if (isNarrowViewport) {
+      if (activeTab !== "orders") {
+        onTabChange("orders");
+        return;
+      }
+    } else {
+      if (leftPaneTab !== "soap" || rightPaneTab !== "orders") {
+        onLeftPaneTabChange("soap");
+        onRightPaneTabChange("orders");
+        return;
+      }
+    }
+    const target = tab === "prescriptions" ? "prescription-workspace" : "lab-orders-workspace";
+    let frame = 0;
+    let attempts = 0;
+    const reveal = () => {
+      if (navigateToEncounterSection(target, { behavior: "auto" })) {
+        consumedShortcut.current = sequence;
+        return;
+      }
+      if (++attempts < 120) frame = window.requestAnimationFrame(reveal);
+    };
+    frame = window.requestAnimationFrame(reveal);
+    return () => window.cancelAnimationFrame(frame);
+  }, [ordersShortcutRequest, ordersSubTab, isNarrowViewport, activeTab, leftPaneTab, rightPaneTab, onTabChange, onLeftPaneTabChange, onRightPaneTabChange]);
   const chartWithDisclosure = useMemo(() => {
     if (!encounterChart) return encounterChart;
     return {

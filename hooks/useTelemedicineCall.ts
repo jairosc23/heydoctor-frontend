@@ -143,13 +143,18 @@ async function applyVideoTier(
   await videoSender.setParameters(params);
 }
 
+// A suspended sender has a null track. Its transceiver retains the media kind.
+function videoSenderFor(pc: RTCPeerConnection) {
+  return pc.getTransceivers().find(t => t.receiver.track.kind === "video")?.sender;
+}
+
 async function prioritizeAudioOverVideo(
   pc: RTCPeerConnection,
   videoTier: AdaptationTier,
 ): Promise<void> {
   const senders = pc.getSenders();
   const audioSender = senders.find((s) => s.track?.kind === "audio");
-  const videoSender = senders.find((s) => s.track?.kind === "video");
+  const videoSender = videoSenderFor(pc);
 
   if (audioSender) {
     const p = audioSender.getParameters();
@@ -922,75 +927,62 @@ export function useTelemedicineCall(
     [localStream],
   );
 
-  const switchCamera = useCallback(
-    async (deviceId: string) => {
-      const pc = pcRef.current;
-      const current = localStream;
-      if (!pc || !current) return;
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { deviceId: { exact: deviceId } },
-      });
-      const track = stream.getVideoTracks()[0];
-      if (!track) return;
-      const sender = pc.getSenders().find((s) => s.track?.kind === "video");
-      try {
-        await sender?.replaceTrack(track);
-        await prioritizeAudioOverVideo(pc, videoTierRef.current);
-      } catch {
-        /* ignore */
+  // Keep capture separate from the negotiated sender. Screen sharing and the
+  // network policy may temporarily own that sender while capture is replaced.
+  const replaceCameraCapture = useCallback(async (constraints: MediaTrackConstraints | boolean) => {
+    const pc = pcRef.current;
+    const previous = capturedVideoTrackRef.current;
+    if (!pc || !localStream || !previous) return false;
+    const sender = videoSenderFor(pc);
+    if (!sender) return false;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: constraints });
+    const track = stream.getVideoTracks()[0];
+    if (!track) return false;
+    if (pc !== pcRef.current || previous !== capturedVideoTrackRef.current) {
+      track.stop();
+      return false;
+    }
+    track.enabled = previous.enabled;
+    try {
+      if (!videoSuspendedByPolicyRef.current && !screenShareTrackRef.current) {
+        await sender.replaceTrack(track);
       }
-      for (const t of current.getVideoTracks()) {
-        try {
-          t.stop();
-        } catch {
-          /* ignore */
-        }
-        current.removeTrack(t);
-      }
-      current.addTrack(track);
-      capturedVideoTrackRef.current = track;
-      activeCameraDeviceIdRef.current = deviceId;
-      setLocalStream(new MediaStream(current.getTracks()));
-    },
-    [localStream],
-  );
+    } catch (error) {
+      track.stop();
+      throw error;
+    }
+    if (pc !== pcRef.current) {
+      track.stop();
+      return false;
+    }
+    track.enabled = previous.enabled;
+    capturedVideoTrackRef.current = track;
+    activeCameraDeviceIdRef.current = track.getSettings().deviceId ?? activeCameraDeviceIdRef.current;
+    setLocalStream(current => current ? new MediaStream([...current.getAudioTracks(), track]) : null);
+    previous.stop();
+    return true;
+  }, [localStream]);
+
+  const switchCamera = useCallback(async (deviceId: string) => {
+    try {
+      await replaceCameraCapture({ deviceId: { exact: deviceId } });
+    } catch (error) {
+      onError?.(humanizeCallError(error));
+    }
+  }, [replaceCameraCapture, onError]);
 
   const recoverCamera = useCallback(async () => {
+    if (capturedVideoTrackRef.current?.readyState !== "ended") return;
     const now = Date.now();
     if (now - lastCameraRecoverAtMsRef.current < 2500) return;
     lastCameraRecoverAtMsRef.current = now;
-    const pc = pcRef.current;
-    const current = localStream;
-    if (!pc || !current) return;
-    const ended = current
-      .getVideoTracks()
-      .some((t) => t.readyState === "ended");
-    if (!ended) return;
     lastLocalVideoEndedAtMsRef.current = now;
     try {
       const preferred = activeCameraDeviceIdRef.current;
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: preferred
-          ? { deviceId: { exact: preferred } }
-          : (mediaConstraints.video ?? true),
-      });
-      const track = stream.getVideoTracks()[0];
-      if (!track) return;
-      const sender = pc.getSenders().find((s) => s.track?.kind === "video");
-      await sender?.replaceTrack(track);
-      for (const t of current.getVideoTracks()) {
-        try {
-          t.stop();
-        } catch {
-          /* ignore */
-        }
-        current.removeTrack(t);
-      }
-      current.addTrack(track);
-      capturedVideoTrackRef.current = track;
-      setLocalStream(new MediaStream(current.getTracks()));
+      const recovered = await replaceCameraCapture(preferred
+        ? { deviceId: { exact: preferred } }
+        : (mediaConstraints.video ?? true));
+      if (!recovered) return;
       await reportWebrtcResilienceMetric("media_recovery_failures", {
         backendOrigin,
         consultationId,
@@ -1010,10 +1002,28 @@ export function useTelemedicineCall(
         reason: "camera_recovery_failed",
       });
     }
-  }, [backendOrigin, consultationId, localStream, mediaConstraints.video]);
+  }, [backendOrigin, consultationId, mediaConstraints.video, replaceCameraCapture]);
+
+  useEffect(() => {
+    const camera = localStream?.getVideoTracks()[0];
+    if (!camera) return;
+    const ended = () => { void recoverCamera(); };
+    camera.addEventListener("ended", ended);
+    return () => camera.removeEventListener("ended", ended);
+  }, [localStream, recoverCamera]);
+
+  const removeReconnectListener = useRef<(() => void) | null>(null);
+  const removeTerminalListener = useRef<(() => void) | null>(null);
 
   const attachSignalingHandlers = useCallback(
     (socket: Socket, pc: RTCPeerConnection) => {
+      const earlyCandidates: RTCIceCandidateInit[] = [];
+      async function applyRemoteDescription(description: RTCSessionDescriptionInit) {
+        await pc.setRemoteDescription(description);
+        for (const candidate of earlyCandidates.splice(0)) {
+          await pc.addIceCandidate(candidate).catch(() => {});
+        }
+      }
       socket.off("offer");
       socket.off("answer");
       socket.off("ice-candidate");
@@ -1022,17 +1032,23 @@ export function useTelemedicineCall(
       socket.off("peer-ice-state");
       socket.off("room-state");
 
-      // W2 — Socket.IO Manager reconnect → bounded ICE restart.
-      const onSocketReconnect = () => {
-        lastIceFailureReasonRef.current = "socket_reconnected";
-        logVideo.info("webrtc_socket_reconnected", {
-          event: "webrtc_socket_reconnected",
-          consultationId,
-        });
-        scheduleIceRestartDebounced();
+      // Namespace reconnection creates a new socket. Rejoin the authorized room
+      // before sending ICE restart offers; manager reconnect fires too early.
+      const onReconnect = () => {
+        if (socketRef.current !== socket || pcRef.current !== pc) return;
+        socket.timeout(20_000).emit(
+          "join-consultation",
+          { consultationId },
+          (error: Error | null, ack?: { ok?: boolean }) => {
+            if (error || ack?.ok !== true || socketRef.current !== socket || pcRef.current !== pc) return;
+            lastIceFailureReasonRef.current = "socket_reconnected";
+            scheduleIceRestartDebounced();
+          },
+        );
       };
-      socket.io.removeAllListeners("reconnect");
-      socket.io.on("reconnect", onSocketReconnect);
+      removeReconnectListener.current?.();
+      socket.on("connect", onReconnect);
+      removeReconnectListener.current = () => { socket.off("connect", onReconnect); };
 
       // W2 — peer-reported ICE degradation (already emitted by Nest gateway).
       socket.on(
@@ -1117,7 +1133,7 @@ export function useTelemedicineCall(
                   pc.setLocalDescription({ type: "rollback" }),
                 ]).catch(() => undefined);
               }
-              await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+              await applyRemoteDescription(sdp);
               logVideo.info("webrtc_set_remote_description", {
                 event: "webrtc_set_remote_description",
                 consultationId,
@@ -1155,7 +1171,7 @@ export function useTelemedicineCall(
           });
           try {
             if (pc.signalingState === "have-local-offer") {
-              await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+              await applyRemoteDescription(sdp);
               logVideo.info("webrtc_set_remote_description", {
                 event: "webrtc_set_remote_description",
                 consultationId,
@@ -1177,9 +1193,12 @@ export function useTelemedicineCall(
           fromUserId: string;
         }) => {
           try {
-            if (candidate && pc.remoteDescription) {
-              await pc.addIceCandidate(new RTCIceCandidate(candidate));
+            if (!candidate || pcRef.current !== pc) return;
+            if (!pc.remoteDescription) {
+              if (earlyCandidates.length < 128) earlyCandidates.push(candidate);
+              return;
             }
+            await pc.addIceCandidate(candidate);
           } catch {
             /* ignore stale candidates */
           }
@@ -1204,6 +1223,10 @@ export function useTelemedicineCall(
   const endCall = useCallback(
     (options?: { reason?: "start_reset" | "effect_cleanup" | "hangup" }) => {
       detachMonitor();
+      removeTerminalListener.current?.();
+      removeTerminalListener.current = null;
+      removeReconnectListener.current?.();
+      removeReconnectListener.current = null;
       reconnectingIceRef.current = false;
       videoSuspendedByPolicyRef.current = false;
       roomPeerCountRef.current = 1;
@@ -1271,7 +1294,7 @@ export function useTelemedicineCall(
     }
     setScreenSharing(false);
     const pc = pcRef.current;
-    const videoSender = pc?.getSenders().find((s) => s.track?.kind === "video");
+    const videoSender = pc ? videoSenderFor(pc) : undefined;
     if (!videoSender) return;
     const cam = capturedVideoTrackRef.current;
     try {
@@ -1292,7 +1315,7 @@ export function useTelemedicineCall(
     }
     const pc = pcRef.current;
     if (!pc) return;
-    const videoSender = pc.getSenders().find((s) => s.track?.kind === "video");
+    const videoSender = videoSenderFor(pc);
     if (!videoSender) return;
     try {
       const dm = await navigator.mediaDevices.getDisplayMedia({
@@ -1409,6 +1432,25 @@ export function useTelemedicineCall(
     }
 
     socketRef.current = socket;
+    let terminated = false;
+    const terminate = () => {
+      if (socketRef.current !== socket || terminated) return;
+      terminated = true;
+      endCall({ reason: "hangup" });
+      onError?.("La sesión de teleconsulta ha finalizado.");
+    };
+    const onCompleted = (event: { consultationId?: string }) => {
+      if (event?.consultationId === consultationId) terminate();
+    };
+    const onDisconnect = (reason: string) => {
+      if (reason === "io server disconnect") terminate();
+    };
+    socket.on("consultation-ended", onCompleted);
+    socket.on("disconnect", onDisconnect);
+    removeTerminalListener.current = () => {
+      socket.off("consultation-ended", onCompleted);
+      socket.off("disconnect", onDisconnect);
+    };
 
     try {
       await new Promise<void>((resolve, reject) => {
@@ -1434,6 +1476,7 @@ export function useTelemedicineCall(
         });
       }
 
+      if (terminated || socketRef.current !== socket) throw new Error("Teleconsulta finalizada");
       const pc = new RTCPeerConnection(
         createProRtcConfiguration(
           iceConfig.iceServers,
@@ -1445,6 +1488,10 @@ export function useTelemedicineCall(
 
       const stream =
         await navigator.mediaDevices.getUserMedia(mediaConstraints);
+      if (terminated || socketRef.current !== socket || pcRef.current !== pc) {
+        stream.getTracks().forEach(track => track.stop());
+        throw new Error("Teleconsulta finalizada");
+      }
       logLocalGetUserMediaOk(stream, logVideo);
       setLocalStream(stream);
 
@@ -1459,15 +1506,6 @@ export function useTelemedicineCall(
         } catch {
           /* ignore */
         }
-        initialVideo.addEventListener(
-          "ended",
-          () => {
-            lastLocalVideoEndedAtMsRef.current = Date.now();
-            // Best-effort recovery for iOS/Safari after background.
-            void recoverCamera();
-          },
-          { once: true },
-        );
       }
       const initialAudio = stream.getAudioTracks()[0] ?? null;
       if (initialAudio) {
@@ -1496,6 +1534,7 @@ export function useTelemedicineCall(
 
       await prioritizeAudioOverVideo(pc, videoTierRef.current);
 
+      if (terminated || socketRef.current !== socket) throw new Error("Teleconsulta finalizada");
       attachSignalingHandlers(socket, pc);
 
       const emitJoinConsultation = (attempt: number) =>
@@ -1604,7 +1643,7 @@ export function useTelemedicineCall(
 
       stopStatsRef.current = createAdaptiveVideoMonitor(
         pc,
-        () => pc.getSenders().find((s) => s.track?.kind === "video"),
+        () => videoSenderFor(pc),
         {
           intervalMs: 2500,
           onTierChange: (tier) => {
@@ -1614,21 +1653,24 @@ export function useTelemedicineCall(
           onStatsSample: async ({ snap, lossRatio }) => {
             lastPacketLossRatioRef.current = lossRatio;
             lastStatsAtMsRef.current = Date.now();
+            // A disabled capture emits black frames at a deliberately low rate.
+            // That rate describes the source, not the available network capacity.
+            const cameraBitrate = capturedVideoTrackRef.current?.enabled && !screenShareTrackRef.current
+              ? snap.outboundBitrateBps
+              : undefined;
             const qualityInputs = {
               reconnecting: reconnectingIceRef.current,
               iceConnectionState: iceConnectionStateRef.current,
               lossRatio,
               rttMs: snap.roundTripTime,
-              outboundBitrateBps: snap.outboundBitrateBps,
+              outboundBitrateBps: cameraBitrate,
               videoSuspendedForNetwork: videoSuspendedByPolicyRef.current,
             };
             lastQualityInputsRef.current = qualityInputs;
             setConnectionQuality(deriveConnectionQuality(qualityInputs));
 
             const lowBitrate =
-              snap.outboundBitrateBps !== undefined &&
-              snap.outboundBitrateBps > 0 &&
-              snap.outboundBitrateBps < 100_000;
+              cameraBitrate !== undefined && cameraBitrate > 0 && cameraBitrate < 100_000;
 
             if (lossRatio > 0.12 || lowBitrate) {
               poorNetworkStreakRef.current += 1;
@@ -1646,20 +1688,19 @@ export function useTelemedicineCall(
               goodNetworkStreakRef.current = 0;
             }
 
-            const videoSender = pc
-              .getSenders()
-              .find((s) => s.track?.kind === "video");
+            const videoSender = videoSenderFor(pc);
 
             if (
               poorNetworkStreakRef.current >= 2 &&
               !videoSuspendedByPolicyRef.current &&
-              capturedVideoTrackRef.current &&
+              !screenShareTrackRef.current &&
+              capturedVideoTrackRef.current?.enabled &&
               videoSender
             ) {
-              videoSuspendedByPolicyRef.current = true;
-              setVideoSuspendedForNetwork(true);
               try {
                 await videoSender.replaceTrack(null);
+                videoSuspendedByPolicyRef.current = true;
+                setVideoSuspendedForNetwork(true);
               } catch {
                 /* ignore */
               }
@@ -1668,14 +1709,15 @@ export function useTelemedicineCall(
             if (
               goodNetworkStreakRef.current >= 4 &&
               videoSuspendedByPolicyRef.current &&
+              !screenShareTrackRef.current &&
               capturedVideoTrackRef.current &&
               videoSender
             ) {
-              videoSuspendedByPolicyRef.current = false;
-              setVideoSuspendedForNetwork(false);
-              goodNetworkStreakRef.current = 0;
               try {
                 await videoSender.replaceTrack(capturedVideoTrackRef.current);
+                videoSuspendedByPolicyRef.current = false;
+                setVideoSuspendedForNetwork(false);
+                goodNetworkStreakRef.current = 0;
                 await prioritizeAudioOverVideo(pc, videoTierRef.current);
               } catch {
                 /* ignore */

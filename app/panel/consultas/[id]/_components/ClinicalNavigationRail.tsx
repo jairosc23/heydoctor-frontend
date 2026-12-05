@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 import { clinicalWorkspaceKernel } from "@/lib/clinical-workspace/kernel";
+import { revealEncounterRailItem } from "@/lib/encounter/navigation/section-navigation";
 import {
   DISCLOSURE_RAIL_LABEL,
   buildSignatureReadyRailGroups,
@@ -91,12 +92,7 @@ function useRevealActiveRailItem(
   useEffect(() => {
     const rail = railRef.current;
     if (!rail || !activeSectionId) return;
-    const item = rail.querySelector(
-      `[data-section-id="${typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(activeSectionId) : activeSectionId}"]`,
-    );
-    if (!(item instanceof HTMLElement)) return;
-    if (typeof item.scrollIntoView !== "function") return;
-    item.scrollIntoView({ block: "nearest", inline: "nearest" });
+    revealEncounterRailItem(activeSectionId, rail);
   }, [activeSectionId, railRef]);
 }
 
@@ -523,11 +519,11 @@ export function ClinicalNavigationRail({
       aria-label="Navegación de ficha clínica"
       data-testid="clinical-navigation-rail"
       data-orientation="vertical"
-      data-overlay-layer="navigation"
+      data-overlay-layer="chrome"
       data-care-path="signature-ready"
       data-disclosure-expanded={disclosureExpanded ? "true" : "false"}
       className={cn(
-        "clinical-depth-secondary clinical-overlay-navigation pointer-events-auto sticky flex flex-col overflow-hidden rounded-hd-lg border border-hd-border-subtle bg-hd-surface-raised p-hd-2 pb-hd-3 shadow-hd-1",
+        "clinical-depth-secondary clinical-overlay-chrome pointer-events-auto sticky flex flex-col overflow-hidden rounded-hd-lg border border-hd-border-subtle bg-hd-surface-raised p-hd-2 pb-hd-3 shadow-hd-1",
         className,
       )}
       style={{

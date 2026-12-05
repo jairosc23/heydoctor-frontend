@@ -70,17 +70,26 @@ function sectionScrollOffsetPx(element: HTMLElement, chromeOffset: number): numb
 }
 
 /** Bring the matching rail item into its own overflow (vertical or horizontal). */
-export function revealEncounterRailItem(sectionId: string): void {
+export function revealEncounterRailItem(sectionId: string, railRoot?: HTMLElement): void {
   if (typeof document === "undefined") return;
-  const rails = document.querySelectorAll(ENCOUNTER_RAIL_SELECTOR);
+  const rails = railRoot ? [railRoot] : Array.from(document.querySelectorAll(ENCOUNTER_RAIL_SELECTOR));
   for (const rail of rails) {
     if (!(rail instanceof HTMLElement) || !isRendered(rail)) continue;
     const item = rail.querySelector(
       `[data-section-id="${escapeSelectorValue(sectionId)}"]`,
     );
     if (!(item instanceof HTMLElement) || !isRendered(item)) continue;
-    if (typeof item.scrollIntoView !== "function") continue;
-    item.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // Never use scrollIntoView here: it also scrolls ancestor <main>,
+    // competing with the chart's own navigation. Pinned items need no scroll.
+    const scrollport = rail.querySelector('[data-testid="clinical-navigation-rail-scroll"]');
+    if (!(scrollport instanceof HTMLElement) || !scrollport.contains(item)) continue;
+    const bounds = scrollport.getBoundingClientRect();
+    const rect = item.getBoundingClientRect();
+    const top = rect.top < bounds.top ? rect.top - bounds.top :
+      rect.bottom > bounds.bottom ? rect.bottom - bounds.bottom : 0;
+    const left = rect.left < bounds.left ? rect.left - bounds.left :
+      rect.right > bounds.right ? rect.right - bounds.right : 0;
+    if (top || left) scrollport.scrollBy({ top, left, behavior: "auto" });
   }
 }
 

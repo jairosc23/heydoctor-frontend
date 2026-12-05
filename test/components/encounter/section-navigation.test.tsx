@@ -4,116 +4,57 @@ import {
   navigateToEncounterSection,
 } from "@/lib/encounter/navigation/section-navigation";
 
-describe("P0-2 Signature Ready navigation", () => {
+function rect(top: number, bottom: number, left = 0, right = 200): DOMRect {
+  return { top, bottom, left, right, width: right - left, height: bottom - top,
+    x: left, y: top, toJSON() { return {}; } } as DOMRect;
+}
+function rendered(el: HTMLElement, bounds: DOMRect) {
+  vi.spyOn(el, "getClientRects").mockReturnValue([bounds] as unknown as DOMRectList);
+  vi.spyOn(el, "getBoundingClientRect").mockReturnValue(bounds);
+}
+describe("Signature Ready navigation and RC46 module shortcuts", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
   });
-
   afterEach(() => {
     document.body.innerHTML = "";
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
-
-  it("reveals the matching rail item inside the rail overflow", () => {
-    document.body.innerHTML = `
-      <nav data-testid="clinical-navigation-rail">
-        <button data-section-id="encounter-section-1">ID</button>
+  it("reveals a rail item only inside its own scrollport, never moving main", () => {
+    document.body.innerHTML = `<main><nav data-testid="clinical-navigation-rail">
+      <div data-testid="clinical-navigation-rail-scroll">
         <button data-section-id="encounter-section-20">Firma</button>
-      </nav>
-    `;
-    const rail = document.querySelector(
-      '[data-testid="clinical-navigation-rail"]',
-    ) as HTMLElement;
-    const firma = document.querySelector(
-      '[data-section-id="encounter-section-20"]',
-    ) as HTMLElement;
-    vi.spyOn(rail, "getClientRects").mockReturnValue([
-      { width: 200, height: 400 } as DOMRect,
-    ] as unknown as DOMRectList);
-    vi.spyOn(firma, "getClientRects").mockReturnValue([
-      { width: 180, height: 32 } as DOMRect,
-    ] as unknown as DOMRectList);
-    const scrollIntoView = vi.fn();
-    firma.scrollIntoView = scrollIntoView;
-
+      </div></nav></main>`;
+    const main = document.querySelector("main")!;
+    const rail = document.querySelector("nav")!;
+    const scrollport = rail.firstElementChild as HTMLElement;
+    const item = scrollport.firstElementChild as HTMLElement;
+    rendered(rail, rect(100, 300));
+    rendered(scrollport, rect(100, 200));
+    rendered(item, rect(250, 280));
+    main.scrollBy = vi.fn();
+    scrollport.scrollBy = vi.fn();
+    item.scrollIntoView = vi.fn();
     revealEncounterRailItem("encounter-section-20");
-    expect(scrollIntoView).toHaveBeenCalledWith({
-      block: "nearest",
-      inline: "nearest",
-    });
+    expect(scrollport.scrollBy).toHaveBeenCalledWith({ top: 80, left: 0, behavior: "auto" });
+    expect(main.scrollBy).not.toHaveBeenCalled();
+    expect(item.scrollIntoView).not.toHaveBeenCalled();
   });
-
-  it("scrolls the chart section and then reveals Firma on the rail", () => {
-    document.body.innerHTML = `
-      <main style="overflow:auto">
-        <section id="encounter-section-20">Firma</section>
-      </main>
-      <nav data-testid="clinical-navigation-rail">
-        <button data-section-id="encounter-section-20">Firma</button>
-      </nav>
-    `;
-    const section = document.getElementById("encounter-section-20") as HTMLElement;
-    const main = document.querySelector("main") as HTMLElement;
-    const firma = document.querySelector(
-      '[data-section-id="encounter-section-20"]',
-    ) as HTMLElement;
-    const rail = document.querySelector(
-      '[data-testid="clinical-navigation-rail"]',
-    ) as HTMLElement;
-
-    for (const el of [section, main, firma, rail]) {
-      vi.spyOn(el, "getClientRects").mockReturnValue([
-        { width: 100, height: 40 } as DOMRect,
-      ] as unknown as DOMRectList);
+  it.each(["prescription-workspace", "lab-orders-workspace", "encounter-section-20"])(
+    "navigates directly to the rendered section %s using main", (id) => {
+      document.body.innerHTML = `<main><section id="${id}" tabindex="-1"></section></main>`;
+      const main = document.querySelector("main")!;
+      const section = document.getElementById(id)!;
+      rendered(main, rect(80, 700));
+      rendered(section, rect(800, 900));
+      main.scrollBy = vi.fn();
+      expect(navigateToEncounterSection(id, { behavior: "auto", skipFocus: true })).toBe(true);
+      expect(main.scrollBy).toHaveBeenCalledTimes(1);
     }
-    vi.spyOn(section, "getBoundingClientRect").mockReturnValue({
-      top: 800,
-      bottom: 900,
-      left: 0,
-      right: 100,
-      width: 100,
-      height: 100,
-      x: 0,
-      y: 800,
-      toJSON() {
-        return {};
-      },
-    });
-    vi.spyOn(main, "getBoundingClientRect").mockReturnValue({
-      top: 80,
-      bottom: 700,
-      left: 0,
-      right: 400,
-      width: 400,
-      height: 620,
-      x: 0,
-      y: 80,
-      toJSON() {
-        return {};
-      },
-    });
-    const scrollBy = vi.fn();
-    main.scrollBy = scrollBy as typeof main.scrollBy;
-    const scrollIntoView = vi.fn();
-    firma.scrollIntoView = scrollIntoView;
-    window.matchMedia = vi.fn().mockReturnValue({
-      matches: true,
-      media: "(prefers-reduced-motion: reduce)",
-      onchange: null,
-      addListener() {},
-      removeListener() {},
-      addEventListener() {},
-      removeEventListener() {},
-      dispatchEvent() {
-        return false;
-      },
-    }) as unknown as typeof window.matchMedia;
-
-    const ok = navigateToEncounterSection("encounter-section-20", {
-      skipFocus: true,
-    });
-    expect(ok).toBe(true);
-    expect(scrollBy).toHaveBeenCalled();
-    expect(scrollIntoView).toHaveBeenCalled();
+  );
+  it("does not acknowledge a shortcut while the target is not mounted", () => {
+    expect(navigateToEncounterSection("prescription-workspace", { skipFocus: true })).toBe(false);
   });
 });
