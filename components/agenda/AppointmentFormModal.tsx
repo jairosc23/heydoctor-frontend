@@ -5,11 +5,9 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Button from "@/components/ui/Button";
 import {
-  calendarStatusLabel,
   collectClinicDoctorOptions,
   patientLabel,
 } from "@/lib/agenda/appointment-display";
-import { displayStatus } from "@/lib/agenda/appointment-display";
 import { useAuth } from "@/lib/context/AuthContext";
 import { getApiErrorMessage } from "@/lib/heydoctor-api";
 import { APPOINTMENTS_LIST_ROOT } from "@/lib/queries/query-keys";
@@ -22,8 +20,10 @@ import {
   createAppointment,
   deleteAppointment,
   updateAppointment,
+  transitionAppointment,
+  type AppointmentStatus,
+  type UpdateAppointmentPayload,
   type Appointment,
-  type CalendarAppointmentStatus,
 } from "@/lib/services/appointments";
 
 type Props = {
@@ -35,14 +35,38 @@ type Props = {
   onClose: () => void;
 };
 
-const STATUS_OPTIONS: CalendarAppointmentStatus[] = [
-  "SCHEDULED",
-  "CONFIRMED",
-  "IN_PROGRESS",
-  "COMPLETED",
-  "CANCELLED",
-  "NO_SHOW",
-];
+const STATUS_LABELS: Record<AppointmentStatus, string> = {
+  DRAFT: "Borrador",
+  PENDING_CONFIRMATION: "Programada",
+  CONFIRMED: "Confirmada",
+  CHECKED_IN: "Paciente presente",
+  IN_CONSULTATION: "En curso",
+  COMPLETED: "Completada",
+  CANCELLED: "Cancelada",
+  NO_SHOW: "No asistió",
+  REFUND_PENDING: "Reembolso pendiente",
+  REFUNDED: "Reembolsada",
+};
+
+// Mirrors the existing backend appointment lifecycle; the server remains authoritative.
+const NEXT_STATUS: Record<AppointmentStatus, AppointmentStatus[]> = {
+  DRAFT: ["PENDING_CONFIRMATION", "CONFIRMED", "CANCELLED"],
+  PENDING_CONFIRMATION: ["CONFIRMED", "CANCELLED", "NO_SHOW"],
+  CONFIRMED: ["CHECKED_IN", "CANCELLED", "NO_SHOW"],
+  CHECKED_IN: ["IN_CONSULTATION", "CANCELLED", "NO_SHOW"],
+  IN_CONSULTATION: ["COMPLETED", "CANCELLED"],
+  COMPLETED: [],
+  CANCELLED: [],
+  NO_SHOW: [],
+  REFUND_PENDING: [],
+  REFUNDED: [],
+};
+
+function localMinute(value: string): string {
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString().slice(0, 16);
+}
 
 export function AppointmentFormModal({
   open,
@@ -81,8 +105,12 @@ export function AppointmentFormModal({
   const [startsAtLocal, setStartsAtLocal] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [reason, setReason] = useState("");
-  const [calendarStatus, setCalendarStatus] =
-    useState<CalendarAppointmentStatus>("SCHEDULED");
+  const [selectedStatus, setSelectedStatus] =
+    useState<AppointmentStatus | "">("");
+  const currentStatus = appointment?.status;
+  const statusOptions = currentStatus
+    ? [currentStatus, ...NEXT_STATUS[currentStatus]]
+    : [];
   const [error, setError] = useState<string | null>(null);
 
   const isNewAdminAppointment = !appointment && isAdmin;
@@ -108,7 +136,7 @@ export function AppointmentFormModal({
       }
       setDurationMinutes(appointment.durationMinutes ?? 30);
       setReason(appointment.reason ?? "");
-      setCalendarStatus(displayStatus(appointment));
+      setSelectedStatus(appointment.status ?? "");
     } else if (defaultStartsAt) {
       const d = defaultStartsAt;
       const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000)
@@ -119,7 +147,7 @@ export function AppointmentFormModal({
       setPatientId("");
       setDoctorId("");
       setReason("");
-      setCalendarStatus("SCHEDULED");
+      setSelectedStatus("");
     }
   }, [open, appointment, defaultStartsAt]);
 
@@ -147,12 +175,26 @@ export function AppointmentFormModal({
     mutationFn: async () => {
       const startsAt = new Date(startsAtLocal).toISOString();
       if (appointment?.id) {
+        const originalStart = appointment.startsAt ?? appointment.date;
+        if (!originalStart) throw new Error("Recarga la cita antes de editar.");
+        const patch: UpdateAppointmentPayload = {};
+        if (startsAtLocal !== localMinute(originalStart)) patch.startsAt = startsAt;
+        if (durationMinutes !== (appointment.durationMinutes ?? 30)) patch.durationMinutes = durationMinutes;
+        if (reason !== (appointment.reason ?? "")) patch.reason = reason;
+        const changes = Object.keys(patch).length > 0;
+        if (selectedStatus && selectedStatus !== currentStatus) {
+          if (changes) throw new Error("Guarda primero los cambios de datos y después cambia el estado.");
+          if (!currentStatus || !NEXT_STATUS[currentStatus].includes(selectedStatus)) {
+            throw new Error("Transición no disponible. Recarga la cita.");
+          }
+          return transitionAppointment(appointment.id, selectedStatus, appointment.version);
+        }
+        if (!changes) return appointment;
+        if (patch.startsAt || patch.durationMinutes !== undefined) {
+          patch.clinicTimezone = appointment.clinicTimezone ?? tz;
+        }
         return updateAppointment(appointment.id, {
-          startsAt,
-          durationMinutes,
-          reason: reason || undefined,
-          clinicTimezone: tz,
-          calendarStatus,
+          ...patch,
           expectedVersion: appointment.version,
         });
       }
@@ -168,8 +210,7 @@ export function AppointmentFormModal({
         clinicTimezone: tz,
         patientTimezone: tz,
         reason: reason || undefined,
-        status:
-          calendarStatus === "CONFIRMED" ? "CONFIRMED" : "PENDING_CONFIRMATION",
+        status: "PENDING_CONFIRMATION",
         ...(resolvedDoctorId ? { doctorId: resolvedDoctorId } : {}),
       });
     },
@@ -306,15 +347,15 @@ export function AppointmentFormModal({
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
               Estado
               <select
-                value={calendarStatus}
-                onChange={(e) =>
-                  setCalendarStatus(e.target.value as CalendarAppointmentStatus)
-                }
+                value={selectedStatus}
+                disabled={!currentStatus || saveMutation.isPending}
+                onChange={(e) => setSelectedStatus(e.target.value as AppointmentStatus)}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 dark:border-slate-600 dark:bg-slate-800"
               >
-                {STATUS_OPTIONS.map((s) => (
+                {!currentStatus && <option value="">Estado no disponible; recarga la cita</option>}
+                {statusOptions.map((s) => (
                   <option key={s} value={s}>
-                    {calendarStatusLabel[s]}
+                    {STATUS_LABELS[s]}
                   </option>
                 ))}
               </select>
