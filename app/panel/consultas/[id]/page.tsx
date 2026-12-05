@@ -104,6 +104,7 @@ import type { EncounterRightPaneTab } from "./_components/EncounterRightPane";
 import {
   ConsultationWorkspace,
   type WorkspaceTab,
+  type OrdersShortcutRequest,
 } from "./_components/ConsultationWorkspace";
 import type { OrdersSubTab } from "./_components/OrdersTab";
 import Button from "@/components/ui/Button";
@@ -190,6 +191,7 @@ export default function ConsultationDetailPage() {
   const [ordersHighlight, setOrdersHighlight] = useState(false);
   const [ordersRefreshKey, setOrdersRefreshKey] = useState(0);
   const [ordersPanelExpandSignal, setOrdersPanelExpandSignal] = useState(0);
+  const [ordersShortcutRequest, setOrdersShortcutRequest] = useState<OrdersShortcutRequest | null>(null);
   const clinicalActionWorkspaceNavRef =
     useRef<ClinicalActionWorkspaceContextValue | null>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -998,6 +1000,7 @@ export default function ConsultationDetailPage() {
     setLeftPaneTab("soap");
     setRightPaneTab("orders");
     setOrdersSubTab("prescriptions");
+    setOrdersShortcutRequest((previous) => ({ tab: "prescriptions", sequence: (previous?.sequence ?? 0) + 1 }));
   }
 
   function handleOpenLabOrders() {
@@ -1012,6 +1015,7 @@ export default function ConsultationDetailPage() {
     setLeftPaneTab("soap");
     setRightPaneTab("orders");
     setOrdersSubTab("lab");
+    setOrdersShortcutRequest((previous) => ({ tab: "lab", sequence: (previous?.sequence ?? 0) + 1 }));
   }
 
   async function handleGenerateInvoice() {
@@ -1543,6 +1547,7 @@ export default function ConsultationDetailPage() {
                     ordersHighlight={ordersHighlight}
                     ordersRefreshKey={ordersRefreshKey}
                     ordersPanelExpandSignal={ordersPanelExpandSignal}
+                    ordersShortcutRequest={ordersShortcutRequest}
                     encounterChart={{
                       onOpenFullRecord: openFullRecord,
                       consultationId: consultation.id,
@@ -1667,6 +1672,7 @@ export default function ConsultationDetailPage() {
                   ordersHighlight={ordersHighlight}
                   ordersRefreshKey={ordersRefreshKey}
                   ordersPanelExpandSignal={ordersPanelExpandSignal}
+                    ordersShortcutRequest={ordersShortcutRequest}
                   encounterChart={{
                     onOpenFullRecord: openFullRecord,
                     consultationId: consultation.id,

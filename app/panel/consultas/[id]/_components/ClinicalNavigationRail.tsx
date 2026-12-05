@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 import { clinicalWorkspaceKernel } from "@/lib/clinical-workspace/kernel";
+import { revealEncounterRailItem } from "@/lib/encounter/navigation/section-navigation";
 import {
   DISCLOSURE_RAIL_LABEL,
   buildSignatureReadyRailGroups,
@@ -91,12 +92,7 @@ function useRevealActiveRailItem(
   useEffect(() => {
     const rail = railRef.current;
     if (!rail || !activeSectionId) return;
-    const item = rail.querySelector(
-      `[data-section-id="${typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(activeSectionId) : activeSectionId}"]`,
-    );
-    if (!(item instanceof HTMLElement)) return;
-    if (typeof item.scrollIntoView !== "function") return;
-    item.scrollIntoView({ block: "nearest", inline: "nearest" });
+    revealEncounterRailItem(activeSectionId, rail);
   }, [activeSectionId, railRef]);
 }
 

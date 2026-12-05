@@ -56,7 +56,7 @@ export function OrdersTab({
       />
 
       {activeSubTab === "prescriptions" ? (
-        <div id="prescription-workspace">
+        <div id="prescription-workspace" tabIndex={-1}>
           <PrescriptionPanel
             key={`rx-${refreshKey}`}
             patientId={patientId}
@@ -66,7 +66,7 @@ export function OrdersTab({
         </div>
       ) : null}
       {activeSubTab === "lab" ? (
-        <div id="lab-orders-workspace">
+        <div id="lab-orders-workspace" tabIndex={-1}>
           <LabOrdersPanel
             key={`lab-${refreshKey}`}
             patientId={patientId}
