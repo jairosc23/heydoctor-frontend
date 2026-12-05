@@ -14,6 +14,7 @@ interface ShareConsultationDialogProps {
   open: boolean;
   patientName?: string;
   onClose: () => void;
+  onStartCall?: () => void;
 }
 
 /**
@@ -47,6 +48,7 @@ export function ShareConsultationDialog({
   open,
   patientName,
   onClose,
+  onStartCall,
 }: ShareConsultationDialogProps) {
   const [shareUrl, setShareUrl] = useState<string>("");
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
@@ -170,9 +172,16 @@ export function ShareConsultationDialog({
           </button>
         </header>
 
+        {onStartCall ? (
+          <button type="button" onClick={onStartCall}
+            className="mb-4 w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white"
+            data-testid="share-start-doctor-call">
+            Iniciar teleconsulta
+          </button>
+        ) : null}
         <p style={leadStyle}>
-          Envía este enlace al paciente para que se una a la videollamada desde
-          su teléfono o computador.
+          Enviar enlace al paciente con cuenta HeyDoctor. El acceso requiere
+          iniciar sesión; no sustituye el enlace privado de una reserva pública.
         </p>
 
         <div style={qrContainerStyle}>
@@ -234,11 +243,12 @@ export function ShareConsultationDialog({
             <span aria-hidden style={iconWrapStyle}>
               <WhatsappIcon />
             </span>
-            WhatsApp
+            Enviar por WhatsApp
           </a>
         </div>
 
         <p style={hintStyle}>
+          WhatsApp abre un mensaje preparado. Selecciona al destinatario y confirma el envío.
           El paciente debe iniciar sesión en HeyDoctor para acceder a la sala.
         </p>
       </div>
@@ -315,6 +325,8 @@ const modalStyle: React.CSSProperties = {
   width: "100%",
   maxWidth: 420,
   padding: 20,
+  maxHeight: "100%",
+  overflowY: "auto",
   boxShadow: "0 25px 60px rgba(15,23,42,0.25)",
   pointerEvents: "auto",
 };

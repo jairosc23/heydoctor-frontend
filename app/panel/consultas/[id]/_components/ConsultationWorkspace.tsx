@@ -144,6 +144,18 @@ export function ConsultationWorkspace({
     navigationSpySections,
     { enabled: Boolean(encounterChart) },
   );
+  const lastShortcutSignal = useRef(ordersPanelExpandSignal ?? 0);
+  useEffect(() => {
+    const signal = ordersPanelExpandSignal ?? 0;
+    if (signal === lastShortcutSignal.current) return;
+    lastShortcutSignal.current = signal;
+    if (!signal || actionWorkspaceEnabled) return;
+    if (!isNarrowViewport) {
+      onTabChange("soap");
+      onLeftPaneTabChange("soap");
+    }
+    setPendingSectionId(ENCOUNTER_OFFER_ID);
+  }, [ordersPanelExpandSignal, actionWorkspaceEnabled, isNarrowViewport, onTabChange, onLeftPaneTabChange]);
   const chartWithDisclosure = useMemo(() => {
     if (!encounterChart) return encounterChart;
     return {

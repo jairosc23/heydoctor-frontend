@@ -987,23 +987,29 @@ export default function ConsultationDetailPage() {
   }
 
   function handleOpenPrescription() {
-    setOrdersPanelExpandSignal((value) => value + 1);
-    if (clinicalActionWorkspaceEnabled) {
+    if (isLocked) return;
+    clinicalWorkspaceKernel.dismissAll();
+    if (clinicalActionWorkspaceEnabled && clinicalActionWorkspaceNavRef.current) {
       openClinicalModule("prescriptions");
       return;
     }
+    setOrdersPanelExpandSignal((value) => value + 1);
     setWorkspaceTab("orders");
+    setLeftPaneTab("soap");
     setRightPaneTab("orders");
     setOrdersSubTab("prescriptions");
   }
 
   function handleOpenLabOrders() {
-    setOrdersPanelExpandSignal((value) => value + 1);
-    if (clinicalActionWorkspaceEnabled) {
+    if (isLocked) return;
+    clinicalWorkspaceKernel.dismissAll();
+    if (clinicalActionWorkspaceEnabled && clinicalActionWorkspaceNavRef.current) {
       openClinicalModule("lab");
       return;
     }
+    setOrdersPanelExpandSignal((value) => value + 1);
     setWorkspaceTab("orders");
+    setLeftPaneTab("soap");
     setRightPaneTab("orders");
     setOrdersSubTab("lab");
   }
@@ -1419,6 +1425,10 @@ export default function ConsultationDetailPage() {
               open={shareOpen}
               patientName={patientName}
               onClose={handleCloseShare}
+              onStartCall={() => {
+                handleCloseShare();
+                requestNavigation(`/panel/consultas/${id}/teleconsulta`);
+              }}
             />
 
             {consultation.patientId ? (
