@@ -123,6 +123,8 @@ export const VideoCall = forwardRef<VideoCallRecordingHandle, VideoCallProps>(
     const [mediaReady, setMediaReady] = useState(false);
     const [isRecording, setIsRecording] = useState(false);
     const [chatPanelOpen, setChatPanelOpen] = useState(false);
+    const [chatDraft, setChatDraft] = useState("");
+    const [chatError, setChatError] = useState(false);
     const [devicesOpen, setDevicesOpen] = useState(false);
     const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
     const [microphones, setMicrophones] = useState<MediaDeviceInfo[]>([]);
@@ -131,6 +133,8 @@ export const VideoCall = forwardRef<VideoCallRecordingHandle, VideoCallProps>(
     const isDev = process.env.NODE_ENV !== "production";
 
     const {
+      liveChat,
+      sendLiveChat,
       localStream,
       remoteStream,
       connectionQuality,
@@ -156,6 +160,7 @@ export const VideoCall = forwardRef<VideoCallRecordingHandle, VideoCallProps>(
     });
 
     localStreamRef.current = localStream;
+    useEffect(() => { setChatDraft(""); setChatError(false); }, [consultationId]);
 
     useEffect(() => {
       if (!isDev || !devicesOpen) return;
@@ -607,12 +612,32 @@ export const VideoCall = forwardRef<VideoCallRecordingHandle, VideoCallProps>(
         role="dialog"
         aria-label="Chat de consulta"
       >
-        <p
-          style={{ margin: 0, fontSize: 14, color: "#e2e8f0", lineHeight: 1.5 }}
-        >
-          Para escribir al paciente usa el chat en la ficha de la consulta en el
-          panel.
+        <h2 className="text-base font-semibold text-white">Chat en vivo</h2>
+        <p className="mt-2 text-xs text-slate-300" role="status">
+          {liveChat.ready ? "Canal de texto conectado" : "Esperando conexión de chat…"}
         </p>
+        <p className="mt-2 text-xs text-slate-300">
+          Mensajes temporales durante la llamada. No se incorporan a la ficha clínica.
+        </p>
+        <div role="log" aria-label="Mensajes de la teleconsulta" aria-live="polite" className="mt-3 max-h-[45dvh] min-h-20 overflow-y-auto space-y-2">
+          {liveChat.messages.map(m => (
+            <div key={(m.mine ? "mine-" : "peer-") + m.id} className={m.mine ? "rounded bg-teal-800 p-2 text-white" : "rounded bg-slate-700 p-2 text-white"}>
+              <p className="text-xs font-semibold">{m.mine ? "Tú" : "Otro participante"}</p>
+              <p className="whitespace-pre-wrap break-words text-sm">{m.text}</p>
+              {m.mine && <p className="text-xs text-slate-200">{m.confirmed ? "Recibido" : "Sin confirmar recepción"}</p>}
+            </div>
+          ))}
+        </div>
+        <form className="mt-3 flex flex-col gap-2" onSubmit={e => {
+          e.preventDefault();
+          if (sendLiveChat(chatDraft)) { setChatDraft(""); setChatError(false); }
+          else setChatError(true);
+        }}>
+          <textarea aria-label="Mensaje" placeholder="Escribe un mensaje…" maxLength={1000} value={chatDraft}
+            onChange={e => setChatDraft(e.target.value)} className="rounded bg-white p-2 text-sm text-slate-900" rows={3} />
+          <button type="submit" disabled={!liveChat.ready || !chatDraft.trim()} className="rounded bg-teal-600 p-2 text-white disabled:opacity-50">Enviar</button>
+          {chatError && <p role="alert" className="text-xs text-red-200">No se pudo enviar. Comprueba la conexión.</p>}
+        </form>
         <button
           type="button"
           className="premium-tap"

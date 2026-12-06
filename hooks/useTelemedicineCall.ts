@@ -20,6 +20,7 @@ import {
 import { getLogger } from "@/lib/logger";
 import { logLocalGetUserMediaOk } from "@/lib/video-playback-diagnostics";
 import type { Socket } from "socket.io-client";
+import { LiveCallChat, EMPTY_LIVE_CHAT, type LiveChatState } from "@/lib/webrtc-live-chat";
 
 const logVideo = getLogger("VIDEO");
 import { io } from "socket.io-client";
@@ -398,6 +399,8 @@ export type UseTelemedicineCallOptions = {
 };
 
 export type UseTelemedicineCallResult = {
+  liveChat: LiveChatState;
+  sendLiveChat: (text: string) => boolean;
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
   connectionState: RTCPeerConnectionState | null;
@@ -488,6 +491,9 @@ export function useTelemedicineCall(
     [],
   );
 
+  const [liveChat, setLiveChat] = useState<LiveChatState>(EMPTY_LIVE_CHAT);
+  const liveChatRef = useRef<LiveCallChat | null>(null);
+  const sendLiveChat = useCallback((text: string) => liveChatRef.current?.send(text) ?? false, []);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const ownSocketRef = useRef(false);
@@ -1041,6 +1047,7 @@ export function useTelemedicineCall(
           { consultationId },
           (error: Error | null, ack?: { ok?: boolean }) => {
             if (error || ack?.ok !== true || socketRef.current !== socket || pcRef.current !== pc) return;
+            liveChatRef.current?.authorize(true);
             lastIceFailureReasonRef.current = "socket_reconnected";
             scheduleIceRestartDebounced();
           },
@@ -1222,6 +1229,8 @@ export function useTelemedicineCall(
 
   const endCall = useCallback(
     (options?: { reason?: "start_reset" | "effect_cleanup" | "hangup" }) => {
+      liveChatRef.current?.dispose();
+      liveChatRef.current = null;
       detachMonitor();
       removeTerminalListener.current?.();
       removeTerminalListener.current = null;
@@ -1443,6 +1452,7 @@ export function useTelemedicineCall(
       if (event?.consultationId === consultationId) terminate();
     };
     const onDisconnect = (reason: string) => {
+      if (socketRef.current === socket) liveChatRef.current?.authorize(false);
       if (reason === "io server disconnect") terminate();
     };
     socket.on("consultation-ended", onCompleted);
@@ -1485,6 +1495,12 @@ export function useTelemedicineCall(
       );
       pcRef.current = pc;
       wirePeerConnection(pc);
+      // Both authenticated endpoints negotiate the same reliable ordered SCTP stream.
+      // Unsupported browsers keep the established audio/video path.
+      try {
+        const channel = pc.createDataChannel("heydoctor-live-chat-v1", { negotiated: true, id: 0, ordered: true });
+        liveChatRef.current = new LiveCallChat(channel, setLiveChat);
+      } catch { /* chat unavailable; do not abort audio/video */ }
 
       const stream =
         await navigator.mediaDevices.getUserMedia(mediaConstraints);
@@ -1640,6 +1656,8 @@ export function useTelemedicineCall(
         await new Promise((r) => setTimeout(r, delayMs));
         await emitJoinConsultation(1);
       }
+
+      if (socketRef.current === socket && pcRef.current === pc && socket.connected) liveChatRef.current?.authorize(true);
 
       stopStatsRef.current = createAdaptiveVideoMonitor(
         pc,
@@ -1815,6 +1833,8 @@ export function useTelemedicineCall(
   useEffect(() => () => endCall({ reason: "effect_cleanup" }), [endCall]);
 
   return {
+    liveChat,
+    sendLiveChat,
     localStream,
     remoteStream,
     connectionState,
