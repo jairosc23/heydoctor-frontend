@@ -43,8 +43,6 @@ const EMPTY_NAV_SECTIONS: ClinicalNavigationSection[] = [];
 /** Matches Tailwind `xl` — only one chart tree may mount at a time. */
 const ENCOUNTER_SPLIT_BREAKPOINT_PX = 1280;
 
-const DESKTOP_MODULE_WIDTH = "mx-auto w-full xl:max-w-[1280px]";
-
 export type WorkspaceTab = "soap" | "orders" | "documents" | "chat";
 
 export type OrdersShortcutRequest = { tab: "prescriptions" | "lab"; sequence: number };
@@ -328,7 +326,7 @@ export function ConsultationWorkspace({
           data-columns="1"
         >
           <div
-            className={`grid gap-hd-3 xl:grid-cols-[minmax(176px,220px)_minmax(0,1fr)] ${DESKTOP_MODULE_WIDTH}`}
+            className="encounter-column-grid grid items-start"
           >
             <ClinicalNavigationRail
               sections={navigationSections}

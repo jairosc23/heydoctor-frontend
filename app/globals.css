@@ -461,3 +461,33 @@ body {
   outline: 3px solid #14532d;
   outline-offset: 4px;
 }
+
+/* Shared encounter column geometry: action controls and chart use the same
+   track definition. No viewport-dependent magic margin or duplicate toolbar. */
+.encounter-column-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  width: 100%;
+  margin-inline: auto;
+}
+.encounter-action-controls {
+  grid-column: 1;
+  justify-content: flex-start;
+}
+.encounter-action-controls > button {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+@media (min-width: 1280px) {
+  .encounter-column-grid {
+    max-width: 1280px;
+    grid-template-columns: minmax(176px, 220px) minmax(0, 1fr);
+  }
+  .encounter-action-layout > .encounter-action-controls {
+    grid-column: 2;
+    justify-content: flex-end;
+  }
+}
+/* The sticky clinical chrome must paint above the ordinary in-flow rail. */
+.clinical-encounter-chrome { background-color: var(--hd-surface-chrome); }

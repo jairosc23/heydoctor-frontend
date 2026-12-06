@@ -45,9 +45,9 @@ export function ClinicalActionBar({
       <nav
         aria-label="Clinical Action Bar"
         data-testid="clinical-action-bar"
-        className="border-t border-hd-border-subtle bg-hd-surface-chrome/95 px-0 py-hd-2"
+        className="encounter-column-grid encounter-action-layout border-t border-hd-border-subtle bg-hd-surface-chrome/95 px-0 py-hd-2"
       >
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div data-testid="clinical-action-controls" className="encounter-action-controls flex min-w-0 flex-wrap items-center gap-1.5">
           {CLINICAL_ACTION_MODULES.map((module) => {
             const isActive = sheetOpen && activeModule === module.id;
             return (

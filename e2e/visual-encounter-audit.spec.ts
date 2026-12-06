@@ -49,6 +49,24 @@ test.describe("Visual audit — Clinical Encounter Hito 5", () => {
     });
   }
 
+  test("action controls remain outside Signature-ready at desktop scroll positions", async ({ page }) => {
+    for (const width of [1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const actions = page.getByTestId("clinical-action-controls");
+      const rail = page.getByTestId("clinical-navigation-rail");
+      await expect(actions).toBeVisible();
+      await expect(rail).toHaveAttribute("data-orientation", "vertical");
+      for (const section of ["encounter-section-1", "encounter-section-13", "encounter-section-20"]) {
+        await page.locator("#" + section).scrollIntoViewIfNeeded();
+        await expect.poll(async () => {
+          const a = await actions.boundingBox(), b = await rail.boundingBox();
+          return !!a && !!b && a.x >= b.x + b.width - 1;
+        }).toBe(true);
+        await expect(actions.locator('button[data-module="prescriptions"]')).toBeVisible();
+      }
+    }
+  });
+
   const sections = [
     { id: "encounter-section-1", file: "identificacion" },
     { id: "encounter-section-3", file: "anamnesis" },
