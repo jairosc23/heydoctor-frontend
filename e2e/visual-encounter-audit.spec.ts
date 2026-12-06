@@ -49,6 +49,29 @@ test.describe("Visual audit — Clinical Encounter Hito 5", () => {
     });
   }
 
+  test("Signature-ready does not cover original clinical action controls", async ({ page }) => {
+    for (const width of [1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const rail = page.getByTestId("clinical-navigation-rail");
+      const actions = page.getByTestId("clinical-action-bar");
+      await expect(rail).toHaveAttribute("data-orientation", "vertical");
+      for (const id of ["encounter-section-3", "encounter-section-10", "encounter-section-20"]) {
+        await page.locator("#" + id).scrollIntoViewIfNeeded();
+        await expect.poll(async () => {
+          const bar = await actions.boundingBox();
+          const buttons = actions.locator("button[data-module]");
+          const first = await buttons.first().boundingBox();
+          if (!bar || !first || Math.abs(first.x - bar.x) > 2) return false;
+          return buttons.evaluateAll(items => items.length > 0 && items.every(el => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return !!hit && el.contains(hit);
+          }));
+        }).toBe(true);
+      }
+    }
+  });
+
   const sections = [
     { id: "encounter-section-1", file: "identificacion" },
     { id: "encounter-section-3", file: "anamnesis" },
