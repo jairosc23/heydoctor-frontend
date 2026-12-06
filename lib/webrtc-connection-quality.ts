@@ -18,7 +18,6 @@ export function deriveConnectionQuality(params: {
     iceConnectionState,
     lossRatio,
     rttMs,
-    outboundBitrateBps,
     videoSuspendedForNetwork,
   } = params;
 
@@ -37,10 +36,7 @@ export function deriveConnectionQuality(params: {
   if (
     lossRatio > 0.1 ||
     (rttMs !== undefined && rttMs > 420) ||
-    (!videoSuspendedForNetwork &&
-      outboundBitrateBps !== undefined &&
-      outboundBitrateBps > 0 &&
-      outboundBitrateBps < 95_000)
+    videoSuspendedForNetwork
   ) {
     return 'poor';
   }

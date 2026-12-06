@@ -1,0 +1,8 @@
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {intervalVideoLoss,nextVideoTier} from "./webrtc-qos-policy";
+import {deriveConnectionQuality} from "./webrtc-connection-quality";
+test("loss uses interval not lifetime counters",()=>{assert.equal(intervalVideoLoss({sent:10000,lost:10},{sent:10100,lost:20}),0.1)});
+test("missing, idle, reset and changed stream are not loss",()=>{assert.equal(intervalVideoLoss(undefined,{sent:10,lost:2}),undefined);assert.equal(intervalVideoLoss({sent:100,lost:1},{sent:100,lost:1}),undefined);assert.equal(intervalVideoLoss({sent:100,lost:1},{sent:1,lost:0}),undefined);assert.equal(intervalVideoLoss({sent:10,lost:1,streamId:"a"},{sent:20,lost:2,streamId:"b"}),undefined)});
+test("degrade on network evidence and restore after two healthy samples",()=>{assert.deepEqual(nextVideoTier({tier:0,stable:0,loss:0.15,connected:true}),{tier:1,stable:0});assert.deepEqual(nextVideoTier({tier:1,stable:0,loss:0.01,rtt:80,capacity:2000000,connected:true}),{tier:1,stable:1});assert.deepEqual(nextVideoTier({tier:1,stable:1,loss:0.01,rtt:80,capacity:2000000,connected:true}),{tier:0,stable:0})});
+test("disconnected or unknown stats cannot upgrade; low source bitrate alone is not congestion",()=>{assert.deepEqual(nextVideoTier({tier:2,stable:1,connected:false,loss:0}),{tier:2,stable:0});assert.deepEqual(nextVideoTier({tier:2,stable:1,connected:true}),{tier:2,stable:0});assert.equal(deriveConnectionQuality({reconnecting:false,iceConnectionState:"connected",lossRatio:0,rttMs:30,outboundBitrateBps:20000,videoSuspendedForNetwork:false}),"good")});

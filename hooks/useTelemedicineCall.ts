@@ -20,6 +20,7 @@ import {
 import { getLogger } from "@/lib/logger";
 import { logLocalGetUserMediaOk } from "@/lib/video-playback-diagnostics";
 import type { Socket } from "socket.io-client";
+import { intervalVideoLoss, nextVideoTier, type VideoCounters } from "@/lib/webrtc-qos-policy";
 import { LiveCallChat, EMPTY_LIVE_CHAT, type LiveChatState } from "@/lib/webrtc-live-chat";
 
 const logVideo = getLogger("VIDEO");
@@ -186,6 +187,8 @@ export type NetworkStatsSample = {
   roundTripTime?: number;
   availableOutgoingBitrate?: number;
   bytesSent?: number;
+  streamId?: string;
+  remoteLossKnown?: boolean;
 };
 
 function parseOutboundVideoStats(
@@ -196,6 +199,7 @@ function parseOutboundVideoStats(
   let jitter = 0;
   let bytesSent = 0;
   let outboundVideoId: string | undefined;
+  let remoteLossKnown = false;
 
   report.forEach((s) => {
     if (s.type === "outbound-rtp" && "kind" in s && s.kind === "video") {
@@ -232,7 +236,7 @@ function parseOutboundVideoStats(
           jitter?: number;
           roundTripTime?: number;
         };
-        if (typeof r.packetsLost === "number") packetsLost = r.packetsLost;
+        if (typeof r.packetsLost === "number") { packetsLost = r.packetsLost; remoteLossKnown = true; }
         if (typeof r.jitter === "number") jitter = r.jitter;
         if (typeof r.roundTripTime === "number") {
           roundTripTime = r.roundTripTime * 1000;
@@ -266,6 +270,8 @@ function parseOutboundVideoStats(
     roundTripTime,
     availableOutgoingBitrate,
     bytesSent,
+    streamId: outboundVideoId,
+    remoteLossKnown,
   };
 }
 
@@ -287,18 +293,25 @@ export function createAdaptiveVideoMonitor(
 ): () => void {
   const intervalMs = options?.intervalMs ?? 2500;
   let tier: AdaptationTier = 0;
-  let prevLost = 0;
+  let previous: VideoCounters | undefined;
+  let busy = false;
+  let stopped = false;
   let stableCycles = 0;
   let timer: ReturnType<typeof setInterval> | null = null;
   let bitrateAcc = { lastBytes: 0, lastTs: 0 };
 
   const tick = async () => {
+    if (busy || stopped) return;
+    busy = true;
     try {
       const report = await pc.getStats();
       const snap = parseOutboundVideoStats(report);
       const lost = snap.packetsLost ?? 0;
       const sent = snap.packetsSent ?? 0;
-      const deltaLost = lost - prevLost;
+      if (stopped) return;
+      const counters = { sent, lost: snap.remoteLossKnown ? lost : undefined, streamId: snap.streamId };
+      const measuredLoss = intervalVideoLoss(previous, counters);
+      previous = counters;
       const rtt = snap.roundTripTime;
       const outBr = snap.availableOutgoingBitrate;
       const bytes = snap.bytesSent ?? 0;
@@ -312,10 +325,7 @@ export function createAdaptiveVideoMonitor(
       }
       bitrateAcc = { lastBytes: bytes, lastTs: Date.now() };
 
-      prevLost = lost;
-
-      const lossRatio =
-        sent + deltaLost > 0 ? deltaLost / (sent + deltaLost + 1) : 0;
+      const lossRatio = measuredLoss ?? 0;
 
       const fullSnap: NetworkStatsSample & {
         outboundBitrateBps?: number;
@@ -332,35 +342,20 @@ export function createAdaptiveVideoMonitor(
 
       await options?.onStatsSample?.({ snap: fullSnap, lossRatio });
 
-      let downgrade = false;
-      if (lossRatio > 0.08 && deltaLost > 2) downgrade = true;
-      if (rtt !== undefined && rtt > 450) downgrade = true;
-      if (outBr !== undefined && outBr < 250_000 && tier === 0)
-        downgrade = true;
-
-      if (downgrade && tier < 2) {
-        tier = (tier + 1) as AdaptationTier;
-        stableCycles = 0;
-        await applyVideoTier(getVideoSender(), tier);
+      if (stopped) return;
+      const next = nextVideoTier({ tier, stable: stableCycles, loss: measuredLoss, rtt, capacity: outBr,
+        connected: pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed" });
+      stableCycles = next.stable;
+      if (next.tier !== tier) {
+        await applyVideoTier(getVideoSender(), next.tier);
+        if (stopped) return;
+        tier = next.tier;
         options?.onTierChange?.(tier);
-      } else if (
-        !downgrade &&
-        lossRatio < 0.02 &&
-        (rtt === undefined || rtt < 200) &&
-        (outBr === undefined || outBr > 600_000)
-      ) {
-        stableCycles += 1;
-        if (stableCycles >= 4 && tier > 0) {
-          tier = (tier - 1) as AdaptationTier;
-          stableCycles = 0;
-          await applyVideoTier(getVideoSender(), tier);
-          options?.onTierChange?.(tier);
-        }
-      } else {
-        stableCycles = 0;
       }
     } catch {
-      /* ignore */
+      /* Browser congestion control remains active. */
+    } finally {
+      busy = false;
     }
   };
 
@@ -368,6 +363,7 @@ export function createAdaptiveVideoMonitor(
   void tick();
 
   return () => {
+    stopped = true;
     if (timer) clearInterval(timer);
     timer = null;
   };
@@ -460,7 +456,7 @@ export function useTelemedicineCall(
     externalSocket = null,
     mediaConstraints = DEFAULT_CALL_CONSTRAINTS,
     iceRestartInitiatorOnly = true,
-    disconnectedIceRestartMs = 8000,
+    disconnectedIceRestartMs = 3000,
     onError,
     onConnectionState,
     onIceConnectionState,
@@ -591,7 +587,7 @@ export function useTelemedicineCall(
 
   const runIceRestart = useCallback(async () => {
     const pc = pcRef.current;
-    if (!pc || makingOfferRef.current) return;
+    if (!pc || !socketRef.current?.connected || makingOfferRef.current) return;
     if (iceRestartInitiatorOnly && !isInitiator) return;
     if (pc.signalingState !== "stable") return;
 
@@ -764,6 +760,7 @@ export function useTelemedicineCall(
             reconnectAttempts: reconnectAttemptsRef.current,
           });
           reconnectingIceRef.current = false;
+          if (reportSuccess) { iceRestartCountRef.current = 0; }
           if (reportSuccess) {
             void reportWebrtcResilienceMetric("reconnect_success", {
               backendOrigin,
@@ -871,10 +868,9 @@ export function useTelemedicineCall(
           Date.now() - since > disconnectedIceRestartMs &&
           (isInitiator || !iceRestartInitiatorOnly)
         ) {
-          disconnectedSinceRef.current = null;
           void runIceRestart();
         }
-      }, 2000);
+      }, 1000);
     },
     [
       backendOrigin,
@@ -1049,7 +1045,7 @@ export function useTelemedicineCall(
             if (error || ack?.ok !== true || socketRef.current !== socket || pcRef.current !== pc) return;
             liveChatRef.current?.authorize(true);
             lastIceFailureReasonRef.current = "socket_reconnected";
-            scheduleIceRestartDebounced();
+            if (pc.iceConnectionState !== "connected" && pc.iceConnectionState !== "completed") scheduleIceRestartDebounced();
           },
         );
       };
@@ -1663,7 +1659,7 @@ export function useTelemedicineCall(
         pc,
         () => videoSenderFor(pc),
         {
-          intervalMs: 2500,
+          intervalMs: 1500,
           onTierChange: (tier) => {
             setVideoTier(tier);
             onVideoTierChange?.(tier);
@@ -1687,60 +1683,7 @@ export function useTelemedicineCall(
             lastQualityInputsRef.current = qualityInputs;
             setConnectionQuality(deriveConnectionQuality(qualityInputs));
 
-            const lowBitrate =
-              cameraBitrate !== undefined && cameraBitrate > 0 && cameraBitrate < 100_000;
-
-            if (lossRatio > 0.12 || lowBitrate) {
-              poorNetworkStreakRef.current += 1;
-              goodNetworkStreakRef.current = 0;
-            } else {
-              poorNetworkStreakRef.current = 0;
-            }
-
-            if (
-              lossRatio < 0.02 &&
-              (snap.roundTripTime === undefined || snap.roundTripTime < 280)
-            ) {
-              goodNetworkStreakRef.current += 1;
-            } else {
-              goodNetworkStreakRef.current = 0;
-            }
-
-            const videoSender = videoSenderFor(pc);
-
-            if (
-              poorNetworkStreakRef.current >= 2 &&
-              !videoSuspendedByPolicyRef.current &&
-              !screenShareTrackRef.current &&
-              capturedVideoTrackRef.current?.enabled &&
-              videoSender
-            ) {
-              try {
-                await videoSender.replaceTrack(null);
-                videoSuspendedByPolicyRef.current = true;
-                setVideoSuspendedForNetwork(true);
-              } catch {
-                /* ignore */
-              }
-            }
-
-            if (
-              goodNetworkStreakRef.current >= 4 &&
-              videoSuspendedByPolicyRef.current &&
-              !screenShareTrackRef.current &&
-              capturedVideoTrackRef.current &&
-              videoSender
-            ) {
-              try {
-                await videoSender.replaceTrack(capturedVideoTrackRef.current);
-                videoSuspendedByPolicyRef.current = false;
-                setVideoSuspendedForNetwork(false);
-                goodNetworkStreakRef.current = 0;
-                await prioritizeAudioOverVideo(pc, videoTierRef.current);
-              } catch {
-                /* ignore */
-              }
-            }
+            // Preserve negotiated video; browser congestion control and tier policy adapt quality without detaching the track.
 
             if (sendCallMetricsToBackend) {
               metricsSamplesRef.current += 1;
