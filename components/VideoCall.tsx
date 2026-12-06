@@ -122,6 +122,9 @@ export const VideoCall = forwardRef<VideoCallRecordingHandle, VideoCallProps>(
     const [error, setError] = useState<string | null>(null);
     const [mediaReady, setMediaReady] = useState(false);
     const [isRecording, setIsRecording] = useState(false);
+    const [endingRoom, setEndingRoom] = useState(false);
+    const [endRoomError, setEndRoomError] = useState<string | null>(null);
+    const endRoomPendingRef = useRef(false);
     const [chatPanelOpen, setChatPanelOpen] = useState(false);
     const [chatDraft, setChatDraft] = useState("");
     const [chatError, setChatError] = useState(false);
@@ -147,6 +150,8 @@ export const VideoCall = forwardRef<VideoCallRecordingHandle, VideoCallProps>(
       switchMicrophone,
       recoverCamera,
       startCall,
+      endRoom,
+      roomEnded,
       endCall,
       startScreenShare,
       stopScreenShare,
@@ -543,7 +548,19 @@ export const VideoCall = forwardRef<VideoCallRecordingHandle, VideoCallProps>(
       void localVideoRef.current?.play().catch(() => {});
     };
 
-    const handleEnd = () => {
+    const handleEnd = async () => {
+      if (endRoomPendingRef.current) return;
+      if (!guestCall && isInitiator) {
+        if (!window.confirm("¿Finalizar la videollamada para ambos participantes? La ficha clínica quedará disponible para documentar y firmar.")) return;
+        endRoomPendingRef.current = true;
+        setEndingRoom(true);
+        setEndRoomError(null);
+        try { await endRoom(); }
+        catch (error) {
+          setEndRoomError(error instanceof Error ? error.message : "No se confirmó el cierre de la sala.");
+          return;
+        } finally { endRoomPendingRef.current = false; setEndingRoom(false); }
+      }
       stopMediaRecorderIfActive();
       endCall({ reason: "hangup" });
       onEndCall();
@@ -590,6 +607,16 @@ export const VideoCall = forwardRef<VideoCallRecordingHandle, VideoCallProps>(
           aria-busy="true"
         >
           <p className="m-0">Preparando…</p>
+        </div>
+      );
+    }
+
+    if (roomEnded) {
+      return (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 p-6 text-center text-white" role="status">
+          <h2 className="text-xl font-semibold">Videollamada finalizada</h2>
+          <p>El médico ha finalizado la comunicación audiovisual. Gracias por utilizar HeyDoctor.</p>
+          <button type="button" onClick={onEndCall} className="rounded bg-teal-600 px-4 py-2">Salir</button>
         </div>
       );
     }
@@ -659,12 +686,12 @@ export const VideoCall = forwardRef<VideoCallRecordingHandle, VideoCallProps>(
     ) : null;
 
     const errorBannerEl =
-      error && mediaReady ? (
+      (error || endRoomError) && mediaReady ? (
         <div
           className="absolute left-3 right-3 top-[max(env(safe-area-inset-top),12px)] z-[7] rounded-lg bg-red-900/90 px-3 py-2 text-center text-xs text-red-100 sm:left-4 sm:right-4"
           role="alert"
         >
-          {error}
+          {endRoomError || error}
         </div>
       ) : null;
 
@@ -855,11 +882,12 @@ export const VideoCall = forwardRef<VideoCallRecordingHandle, VideoCallProps>(
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  handleEnd();
+                  void handleEnd();
                 }}
                 onPointerDown={(e) => e.stopPropagation()}
                 className="relative z-10 flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-red-500 text-white premium-tap"
-                aria-label="Finalizar llamada"
+                disabled={endingRoom}
+                aria-label={endingRoom ? "Finalizando llamada" : "Finalizar llamada"}
               >
                 <PhoneOff className={iconClass} strokeWidth={2} aria-hidden />
               </button>

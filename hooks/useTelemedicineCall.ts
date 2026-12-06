@@ -432,6 +432,8 @@ export type UseTelemedicineCallResult = {
   /** Recuperación explícita de cámara (iOS/Safari background). */
   recoverCamera: () => Promise<void>;
   startCall: () => Promise<void>;
+  endRoom: () => Promise<void>;
+  roomEnded: boolean;
   endCall: (options?: {
     reason?: "start_reset" | "effect_cleanup" | "hangup";
   }) => void;
@@ -487,6 +489,7 @@ export function useTelemedicineCall(
     [],
   );
 
+  const [roomEnded, setRoomEnded] = useState(false);
   const [liveChat, setLiveChat] = useState<LiveChatState>(EMPTY_LIVE_CHAT);
   const liveChatRef = useRef<LiveCallChat | null>(null);
   const sendLiveChat = useCallback((text: string) => liveChatRef.current?.send(text) ?? false, []);
@@ -1380,7 +1383,19 @@ export function useTelemedicineCall(
     [backendOrigin, consultationId],
   );
 
+  const endRoom = useCallback(async () => {
+    const socket = socketRef.current;
+    if (guestCall || !isInitiator || !socket?.connected) throw new Error('No hay conexión autorizada para finalizar la sala.');
+    await new Promise<void>((resolve, reject) => {
+      socket.timeout(8000).emit('end-call', { consultationId }, (error: Error | null, ack?: { ok?: boolean; consultationId?: string }) => {
+        if (error || ack?.ok !== true || ack.consultationId !== consultationId) reject(new Error('No se confirmó el cierre de la sala. Intenta nuevamente.'));
+        else resolve();
+      });
+    });
+  }, [consultationId, guestCall, isInitiator]);
+
   const startCall = useCallback(async () => {
+    setRoomEnded(false);
     endCall({ reason: "start_reset" });
     remoteIdRef.current = null;
     roomPeerCountRef.current = 1;
@@ -1445,7 +1460,7 @@ export function useTelemedicineCall(
       onError?.("La sesión de teleconsulta ha finalizado.");
     };
     const onCompleted = (event: { consultationId?: string }) => {
-      if (event?.consultationId === consultationId) terminate();
+      if (event?.consultationId === consultationId) { setRoomEnded(true); terminate(); }
     };
     const onDisconnect = (reason: string) => {
       if (socketRef.current === socket) liveChatRef.current?.authorize(false);
@@ -1802,6 +1817,8 @@ export function useTelemedicineCall(
     switchCamera,
     recoverCamera,
     startCall,
+    endRoom,
+    roomEnded,
     endCall,
     startScreenShare,
     stopScreenShare,
