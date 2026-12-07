@@ -214,6 +214,7 @@ export const PatientAntecedentsSection = forwardRef<
     draftKeyOf(draftFromProfile(profile)),
   );
   
+  const [confirmedReview, setConfirmedReview] = useState<string | null>(null);
   const persist = usePatientProfilePersistFeedback();
   const profileUpdatedAt = profile?.updatedAt ?? null;
   const draftRef = useRef(draft);
@@ -251,6 +252,8 @@ export const PatientAntecedentsSection = forwardRef<
 
   const currentDraftKey = useMemo(() => draftKeyOf(draft), [draft]);
   const dirty = currentDraftKey !== baselineKey;
+  const reviewKey = JSON.stringify([patientId, profileUpdatedAt, currentDraftKey]);
+  const reviewed = confirmedReview === reviewKey;
 
   useEffect(() => {
     onDraftKeyChange?.(currentDraftKey);
@@ -396,10 +399,22 @@ export const PatientAntecedentsSection = forwardRef<
               </span>
             ) : null}
           </div>
-          <p className="text-xs text-slate-500">
-            Use «Guardar» en la ficha clínica para confirmar los cambios en la
-            ficha del paciente.
-          </p>
+          <div className="rounded-hd-md border border-primary/20 bg-primaryLight/20 p-3 space-y-2">
+            <p className="text-xs font-semibold text-slate-700">
+              {profile?.id ? "Antecedentes recuperados de la ficha longitudinal" : "Sin perfil longitudinal recuperado"}
+            </p>
+            {profileUpdatedAt ? <p className="text-xs text-slate-500">Última actualización: {new Date(profileUpdatedAt).toLocaleString("es-CL", { timeZone: "America/Santiago" })}</p> : null}
+            <p className="text-xs text-slate-600">Revise los antecedentes con el paciente. Los cambios se sincronizan con su ficha; la revisión debe confirmarse nuevamente si modifica los datos.</p>
+            <button type="button" aria-pressed={reviewed} data-testid="antecedents-confirm-review"
+              disabled={dirty || !profile?.id}
+              onClick={() => setConfirmedReview(reviewKey)}
+              className="rounded-hd-md border border-primary/30 bg-white px-3 py-2 text-xs font-semibold text-primary disabled:opacity-50">
+              {reviewed ? "Antecedentes revisados en esta pantalla" : "Confirmar revisión de antecedentes"}
+            </button>
+            {dirty ? <p className="text-xs text-amber-800">Guarde los cambios antes de confirmar la revisión.</p> : null}
+            {!profile?.id ? <p className="text-xs text-amber-800">La ausencia de perfil no equivale a ausencia de antecedentes.</p> : null}
+            <p className="text-[11px] text-slate-500">Confirmación visual de esta sesión; todavía no constituye un registro de auditoría clínica.</p>
+          </div>
           <div className="grid gap-hd-3 md:grid-cols-2">
             <EditableField
               label="Antecedentes personales"
