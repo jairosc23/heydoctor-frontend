@@ -213,7 +213,7 @@ export const PatientAntecedentsSection = forwardRef<
   const [baselineKey, setBaselineKey] = useState(() =>
     draftKeyOf(draftFromProfile(profile)),
   );
-  const [saving, setSaving] = useState(false);
+  
   const persist = usePatientProfilePersistFeedback();
   const profileUpdatedAt = profile?.updatedAt ?? null;
   const draftRef = useRef(draft);
@@ -224,9 +224,7 @@ export const PatientAntecedentsSection = forwardRef<
   const profileRef = useRef(profile);
   profileRef.current = profile;
 
-  useEffect(() => {
-    draftRef.current = draft;
-  }, [draft]);
+  draftRef.current = draft;
 
   useEffect(() => {
     baselineKeyRef.current = baselineKey;
@@ -291,7 +289,6 @@ export const PatientAntecedentsSection = forwardRef<
 
     const run = (async (): Promise<boolean> => {
       if (skipFlushRef.current) return false;
-      setSaving(true);
       persist.beginPersist();
       try {
         // PR-A: partition merged personales — never wipe surgeries/disabilities
@@ -301,11 +298,17 @@ export const PatientAntecedentsSection = forwardRef<
           buildAntecedentsFlushPayload(current, profileRef.current),
         );
         const synced = draftFromProfile(updated);
-        setDraft(synced);
+        // An asynchronous echo must never overwrite typing after the request began.
+        const latest = draftRef.current;
+        const reconciled = { ...latest };
+        for (const field of Object.keys(current) as (keyof AntecedentsDraft)[]) {
+          if (latest[field] === current[field]) reconciled[field] = synced[field];
+        }
+        draftRef.current = reconciled;
+        setDraft(reconciled);
         const syncedKey = draftKeyOf(synced);
         setBaselineKey(syncedKey);
         baselineKeyRef.current = syncedKey;
-        draftRef.current = synced;
         onProfileSaved?.(updated);
         persist.completeSuccess();
         return true;
@@ -317,8 +320,6 @@ export const PatientAntecedentsSection = forwardRef<
         persist.fail(message);
         onPersistError?.(message);
         throw err;
-      } finally {
-        setSaving(false);
       }
     })();
 
@@ -407,7 +408,7 @@ export const PatientAntecedentsSection = forwardRef<
                 setDraft((prev) => ({ ...prev, personalText }))
               }
               placeholder="Una condición por línea"
-              disabled={saving}
+              disabled={!canEdit}
               testId="antecedents-personal"
             />
             <EditableField
@@ -417,7 +418,7 @@ export const PatientAntecedentsSection = forwardRef<
                 setDraft((prev) => ({ ...prev, medicationsText }))
               }
               placeholder="Un medicamento por línea"
-              disabled={saving}
+              disabled={!canEdit}
               testId="antecedents-medications"
             />
             <EditableField
@@ -428,7 +429,7 @@ export const PatientAntecedentsSection = forwardRef<
               }
               placeholder="Una alergia por línea"
               critical={hasAllergies}
-              disabled={saving}
+              disabled={!canEdit}
               testId="antecedents-allergies"
             />
             <EditableField
@@ -438,7 +439,7 @@ export const PatientAntecedentsSection = forwardRef<
                 setDraft((prev) => ({ ...prev, familyText }))
               }
               placeholder="Un antecedente familiar por línea"
-              disabled={saving}
+              disabled={!canEdit}
               testId="antecedents-family"
             />
             <div
@@ -464,7 +465,7 @@ export const PatientAntecedentsSection = forwardRef<
                         }))
                       }
                       placeholder="Ej. nunca, ocasional, diario"
-                      disabled={saving}
+                      disabled={!canEdit}
                       data-testid={`antecedents-habit-${key}`}
                     />
                   </label>
