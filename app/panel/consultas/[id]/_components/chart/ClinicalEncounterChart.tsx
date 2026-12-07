@@ -174,6 +174,7 @@ export function ClinicalEncounterChart({
   afterSoap = null,
   offerExpanded = false,
 }: ClinicalEncounterChartProps) {
+  const [clinicalMode, setClinicalMode] = useState<"simple" | "complete">("complete");
   const [uncontrolledDisclosure, setUncontrolledDisclosure] = useState(false);
   const disclosureExpanded = disclosureExpandedProp ?? uncontrolledDisclosure;
   const setDisclosureExpanded = (next: boolean) => {
@@ -292,6 +293,17 @@ export function ClinicalEncounterChart({
             ) : null}
           </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Modalidad de ficha clínica">
+          {(["simple", "complete"] as const).map((mode) => (
+            <button key={mode} type="button" aria-pressed={clinicalMode === mode}
+              data-testid={`clinical-mode-${mode}`}
+              onClick={() => setClinicalMode(mode)}
+              className={cn("rounded-hd-md border px-3 py-2 text-xs font-semibold", clinicalMode === mode ? "border-primary bg-primaryLight text-primary" : "border-slate-200 bg-white text-slate-600")}>
+              {mode === "simple" ? "Consulta simplificada" : "Consulta completa"}
+            </button>
+          ))}
+          <span className="text-xs text-slate-500">Cambiar modalidad no elimina información.</span>
+        </div>
         {lastSavedLabel ? (
           <p
             className="text-[11px] text-slate-500"
@@ -356,6 +368,7 @@ export function ClinicalEncounterChart({
           onChange={onPresentIllnessHistoryChange}
           editable={editable}
         />
+        <div hidden={clinicalMode === "simple"} className="space-y-hd-4">
         <VitalSignsSection
           vitals={vitals}
           onChange={onVitalsChange}
@@ -366,6 +379,7 @@ export function ClinicalEncounterChart({
           onChange={onPhysicalExamChange}
           editable={editable}
         />
+        </div>
         <DiagnosisSection
           clinicId={clinicId}
           diagnosis={diagnosis}
@@ -377,6 +391,7 @@ export function ClinicalEncounterChart({
           onDiagnosisConfirm={onDiagnosisConfirm}
           editable={editable}
         />
+        <div hidden={clinicalMode === "simple"} className="space-y-hd-4">
         <ActiveProblemsSection
           patientId={patientId}
           encounterDiagnosis={encounterDiagnosis}
@@ -385,6 +400,7 @@ export function ClinicalEncounterChart({
           clinicalMemoryLoading={clinicalMemoryLoading}
           clinicalMemoryError={clinicalMemoryError}
         />
+        </div>
         <TreatmentSection
           value={treatment}
           onChange={onTreatmentChange}
