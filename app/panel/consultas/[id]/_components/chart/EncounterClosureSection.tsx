@@ -1,5 +1,6 @@
 "use client";
 
+import { SmartSignaturePanel } from "./SmartSignaturePanel";
 import { SignatureCanvas } from "@/components/clinical";
 import type {
   ActionBarHandlers,
@@ -26,6 +27,7 @@ export interface EncounterClosureSectionProps {
   canSign: boolean;
   signing: boolean;
   onSign: (base64: string) => void | Promise<void>;
+  onPrivateSign?: (version: string) => void | Promise<void>;
   signedAt?: string | null;
   doctorSignature?: string | null;
   documentHandlers: ActionBarHandlers;
@@ -41,6 +43,7 @@ export function EncounterClosureSection({
   canSign,
   signing,
   onSign,
+  onPrivateSign,
   signedAt,
   doctorSignature,
   documentHandlers,
@@ -156,6 +159,7 @@ export function EncounterClosureSection({
               sustituye ni genera PDFs clínicos; revise la ficha antes de
               confirmar.
             </p>
+            {onPrivateSign ? <SmartSignaturePanel disabled={signing} onSign={onPrivateSign} /> : null}
             <SignatureCanvas onSign={onSign} disabled={signing} />
             {signing ? (
               <p className="mt-hd-2 text-xs text-slate-500">Firmando…</p>
