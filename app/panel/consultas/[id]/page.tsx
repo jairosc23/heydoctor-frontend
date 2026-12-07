@@ -812,7 +812,7 @@ export default function ConsultationDetailPage() {
     }
   }
 
-  async function handleSign(base64: string) {
+  async function handleSign(base64: string | { privateSignatureVersion: string }) {
     if (!consultation) return;
     // Unique legal-close writer: POST /consultations/:id/sign only.
     if (status !== "in_progress" && status !== "completed") {
@@ -1593,6 +1593,7 @@ export default function ConsultationDetailPage() {
                         canSign,
                         signing,
                         onSign: handleSign,
+                        onPrivateSign: (version: string) => handleSign({ privateSignatureVersion: version }),
                         signedAt: consultation.signedAt,
                         doctorSignature: consultation.doctorSignature,
                         documentHandlers,
@@ -1718,6 +1719,7 @@ export default function ConsultationDetailPage() {
                       canSign,
                       signing,
                       onSign: handleSign,
+                        onPrivateSign: (version: string) => handleSign({ privateSignatureVersion: version }),
                       signedAt: consultation.signedAt,
                       doctorSignature: consultation.doctorSignature,
                       documentHandlers,
