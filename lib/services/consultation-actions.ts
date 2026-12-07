@@ -11,7 +11,7 @@
  *   - "error"       \u2192 fallo gen\u00e9rico (red, 500, etc.).
  */
 
-import { ApiError, getApiBase, heydoctorApi } from "../heydoctor-api";
+import { ApiError, fetchWithAuth, heydoctorApi } from "../heydoctor-api";
 import { createClinicalLogger } from "../clinical-logger";
 
 const log = createClinicalLogger("consultation");
@@ -85,14 +85,39 @@ async function tryPostDocument(
  * Backend: `GET /consultations/:id/pdf` (alias de `/legal/consultation/:id/pdf`).
  */
 export async function downloadConsultationPdf(consultationId: string): Promise<ActionResult> {
-  const directUrl = `${getApiBase()}/consultations/${consultationId}/pdf`;
-  window.open(directUrl, "_blank", "noopener,noreferrer");
-  return {
-    status: "ok",
-    url: directUrl,
-    message:
-      "Se abrió la descarga del PDF clínico. Si tu navegador la bloquea, permite descargas para HeyDoctor.",
-  };
+  try {
+    const response = await fetchWithAuth(
+      `/consultations/${encodeURIComponent(consultationId)}/pdf`,
+      { headers: { Accept: "application/pdf" }, redirect: "error" },
+    );
+    if (!response.ok) {
+      return classifyError(new ApiError("No se pudo obtener el PDF clínico.", response.status));
+    }
+    const mediaType = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    if (mediaType !== "application/pdf") {
+      return { status: "error", message: "El servidor no devolvió un PDF clínico válido." };
+    }
+    const blob = await response.blob();
+    if (await blob.slice(0, 5).text() !== "%PDF-") {
+      return { status: "error", message: "El documento recibido no es un PDF válido." };
+    }
+    const url = URL.createObjectURL(blob);
+    try {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "consulta-clinica.pdf";
+      document.body.appendChild(link);
+      try { link.click(); } finally { link.remove(); }
+    } finally {
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    }
+    return { status: "ok", message: "PDF clínico recibido. Se inició la descarga segura." };
+  } catch (error) {
+    if (error instanceof Error && error.message === "SESSION_EXPIRED") {
+      return classifyError(new ApiError("Sesión vencida.", 401));
+    }
+    return classifyError(error);
+  }
 }
 
 export async function generateConsultationInvoice(
