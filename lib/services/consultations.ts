@@ -210,7 +210,7 @@ export async function updateConsultation(
 
 export async function signConsultation(
   id: string,
-  signature: string,
+  signature: string | { privateSignatureVersion: string },
   options: { habDecisionId: string },
 ): Promise<NestConsultation> {
   if (!options?.habDecisionId?.trim()) {
@@ -219,7 +219,7 @@ export async function signConsultation(
   const raw = await heydoctorApi.post<NestConsultation | { data: NestConsultation }>(
     `${BASE}/${id}/sign`,
     {
-      signature,
+      ...(typeof signature === "string" ? { signature } : { privateSignatureVersion: signature.privateSignatureVersion }),
       habDecisionId: options.habDecisionId,
     },
   );
