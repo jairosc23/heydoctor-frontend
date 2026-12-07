@@ -13,6 +13,7 @@ import type { PatientClinicalMemory } from "@/lib/types/clinical-memory";
 import { cn } from "@/lib/utils";
 import { AutosaveIndicator } from "../AutosaveIndicator";
 import { ActiveProblemsSection } from "./ActiveProblemsSection";
+import { LocalClinicalDictation } from "./LocalClinicalDictation";
 import { AnamnesisSection } from "./AnamnesisSection";
 import { DiagnosisSection } from "./DiagnosisSection";
 import { PhysicalExamSection } from "./PhysicalExamSection";
@@ -362,6 +363,14 @@ export function ClinicalEncounterChart({
         <PatientAntecedentsSection
           ref={longitudinal?.antecedentsRef}
           {...profileProps}
+        />
+        <LocalClinicalDictation
+          key={consultationId ?? "no-consultation"}
+          editable={editable && Boolean(consultationId)}
+          anamnesis={presentIllnessHistory}
+          treatment={treatment}
+          onAnamnesis={onPresentIllnessHistoryChange}
+          onTreatment={onTreatmentChange}
         />
         <AnamnesisSection
           value={presentIllnessHistory}
