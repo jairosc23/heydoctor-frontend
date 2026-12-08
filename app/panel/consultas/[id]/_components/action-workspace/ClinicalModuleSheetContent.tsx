@@ -5,6 +5,7 @@ import {
   PrescriptionPanel,
   ReferralsPanel,
 } from "@/components/clinical";
+import { InternationalReferenceSearch } from "@/components/clinical/InternationalReferenceSearch";
 import type {
   ActionBarHandlers,
   ActionBarLoading,
@@ -107,6 +108,14 @@ export function ClinicalModuleSheetContent({
             diagnosisCode={diagnosisCode}
           />
         </div>
+      ) : null}
+
+      {activeModule === "imaging" && patientId ? (
+        <section aria-label="Imagenología" data-testid="imaging-workspace">
+          <h3 className="font-semibold text-slate-800">Imagenología</h3>
+          <p className="text-sm text-slate-600">Catálogo de referencia internacional. La emisión de órdenes imagenológicas requiere un flujo clínico validado.</p>
+          <InternationalReferenceSearch domain="imaging" />
+        </section>
       ) : null}
 
       {activeModule === "referrals" && patientId ? (
