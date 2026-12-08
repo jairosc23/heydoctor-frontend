@@ -51,6 +51,7 @@ export function MedicationSuggestInput({
     [],
   );
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const requestId = useRef(0);
@@ -61,6 +62,10 @@ export function MedicationSuggestInput({
   }, [value]);
 
   useEffect(() => {
+    const current = ++requestId.current;
+    setSuggestions([]);
+    setActiveIndex(-1);
+    setSearchError(false);
     const trimmed = input.trim();
     if (trimmed.length < minChars) {
       setSuggestions([]);
@@ -69,9 +74,8 @@ export function MedicationSuggestInput({
       return;
     }
 
+    setLoading(true);
     const timer = window.setTimeout(() => {
-      const current = ++requestId.current;
-      setLoading(true);
       void suggestMedicationPresentations(trimmed, {
         consultationId: consultationId ?? undefined,
         cie10CodeId: cie10CodeId ?? undefined,
@@ -88,13 +92,14 @@ export function MedicationSuggestInput({
           if (current !== requestId.current) return;
           setSuggestions([]);
           setActiveIndex(-1);
+          setSearchError(true);
         })
         .finally(() => {
           if (current === requestId.current) setLoading(false);
         });
     }, debounceMs);
 
-    return () => window.clearTimeout(timer);
+    return () => { ++requestId.current; window.clearTimeout(timer); };
   }, [
     input,
     debounceMs,
@@ -168,7 +173,7 @@ export function MedicationSuggestInput({
   const showDropdown =
     open &&
     trimmed.length >= minChars &&
-    (loading || suggestions.length > 0 || showEscapes);
+    (loading || searchError || suggestions.length > 0 || showEscapes || trimmed.length >= minChars);
 
   return (
     <div className={`relative ${className}`}>
@@ -205,7 +210,7 @@ export function MedicationSuggestInput({
           ) : null}
           {!loading && suggestions.length === 0 ? (
             <li className="px-3 py-2 text-sm text-slate-500">
-              Sin resultados adecuados en el Vademécum
+              {searchError ? "No se pudo consultar el Vademécum. Verifique la conexión e intente nuevamente." : "Sin resultados adecuados en el Vademécum"}
             </li>
           ) : null}
           {suggestions.map((item, index) => (
