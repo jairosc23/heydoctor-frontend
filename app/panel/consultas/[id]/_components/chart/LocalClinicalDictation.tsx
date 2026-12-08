@@ -18,6 +18,7 @@ type LocalRecognition = {
 type LocalRecognitionConstructor = {
   new (): LocalRecognition;
   available?: (options: { langs: string[]; processLocally: boolean }) => Promise<string>;
+  install?: (options: { langs: string[]; processLocally: boolean }) => Promise<boolean>;
 };
 type VoiceTarget = "anamnesis" | "treatment";
 type VoiceDraft = Record<VoiceTarget, string>;
@@ -32,6 +33,8 @@ export function LocalClinicalDictation({
   onTreatment: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [installLanguage, setInstallLanguage] = useState<string | null>(null);
+  const languages = ["es-CL", "es-ES", "es-MX", "es-US", "es"];
   const [target, setTarget] = useState<VoiceTarget>("anamnesis");
   const [draft, setDraft] = useState<VoiceDraft>({ anamnesis: "", treatment: "" });
   const [busy, setBusy] = useState(false);
@@ -64,24 +67,47 @@ export function LocalClinicalDictation({
     }
   }, [editable]);
 
-  async function start() {
+  async function start(install = false) {
     if (!enabled.current || recognition.current || busy) return;
     const token = ++generation.current;
     const field = target;
     setBusy(true);
     setMessage("");
+    const requestedLanguage = installLanguage;
+    setInstallLanguage(null);
     try {
-      const Ctor = (window as unknown as { SpeechRecognition?: LocalRecognitionConstructor }).SpeechRecognition;
+      const speech = window as unknown as { SpeechRecognition?: LocalRecognitionConstructor; webkitSpeechRecognition?: LocalRecognitionConstructor };
+      const Ctor = [speech.SpeechRecognition, speech.webkitSpeechRecognition].find(candidate => candidate?.available && "processLocally" in candidate.prototype);
       if (!Ctor?.available || !("processLocally" in Ctor.prototype)) {
         throw new Error("Reconocimiento local no compatible. Puede editar el borrador manualmente.");
       }
-      const availability = await Ctor.available({ langs: ["es-CL"], processLocally: true });
-      if (token !== generation.current || !enabled.current) return;
-      if (availability !== "available") throw new Error("El paquete de voz local es-CL no está disponible. No se enviará audio a servicios externos.");
+      let language: string | undefined;
+      if (install && requestedLanguage && Ctor.install) {
+        setMessage("Instalando paquete de idioma local…");
+        if (!await Ctor.install({ langs: [requestedLanguage], processLocally: true })) {
+          throw new Error("No se pudo instalar el paquete local. Revise la configuración de Chrome.");
+        }
+        if (token !== generation.current || !enabled.current) return;
+      }
+      let downloadable: string | undefined;
+      for (const candidate of languages) {
+        const availability = await Ctor.available({ langs: [candidate], processLocally: true }).catch(() => "unavailable");
+        if (token !== generation.current || !enabled.current) return;
+        if (availability === "available") { language = candidate; break; }
+        if (availability === "downloadable" && !downloadable) downloadable = candidate;
+      }
+      if (!language) {
+        if (downloadable && Ctor.install) {
+          setInstallLanguage(downloadable);
+          throw new Error("Se requiere instalar un paquete de español local. Pulse Instalar idioma.");
+        }
+        throw new Error("No hay reconocimiento local en español disponible en este navegador. Puede usar dictado local del sistema operativo o escribir el borrador. No se enviará audio a servicios externos.");
+      }
+      setMessage("Idioma local activo: " + language);
       const instance = new Ctor();
       instance.processLocally = true;
       if (instance.processLocally !== true) throw new Error("No se pudo activar el procesamiento local.");
-      instance.lang = "es-CL";
+      instance.lang = language;
       instance.continuous = true;
       instance.interimResults = false;
       recognition.current = instance;
@@ -129,7 +155,8 @@ export function LocalClinicalDictation({
           <button type="button" disabled={busy} onClick={() => void start()} className="rounded border px-3 py-2 text-xs font-semibold">Iniciar micrófono</button>
           <button type="button" disabled={!busy} onClick={() => recognition.current ? recognition.current.stop() : cancel()} className="rounded border px-3 py-2 text-xs font-semibold">Detener</button>
         </div>
-        <p role="status" className="text-xs text-slate-600">{busy ? "Preparando o escuchando localmente…" : message}</p>
+        {installLanguage ? <button type="button" disabled={busy} onClick={() => void start(true)} className="rounded border border-primary px-3 py-2 text-xs font-semibold text-primary">Instalar idioma local ({installLanguage})</button> : null}
+        <p role="status" className="text-xs text-slate-600">{busy ? (message || "Preparando o escuchando localmente…") : message}</p>
         {(["anamnesis", "treatment"] as const).map(field => <label key={field} className="block text-xs font-semibold">
           {field === "anamnesis" ? "Borrador de anamnesis" : "Borrador de tratamiento"}
           <textarea rows={4} value={draft[field]} onChange={e => setDraft(previous => ({...previous, [field]: e.target.value}))} className="mt-1 w-full rounded border p-2 text-sm font-normal" />
