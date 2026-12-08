@@ -3,6 +3,7 @@
 export type ClinicalActionModuleId =
   | "prescriptions"
   | "lab"
+  | "imaging"
   | "referrals"
   | "invoices"
   | "documents"
@@ -17,6 +18,7 @@ export interface ClinicalActionModuleDefinition {
 export const CLINICAL_ACTION_MODULES: ClinicalActionModuleDefinition[] = [
   { id: "prescriptions", label: "Recetas", icon: "💊" },
   { id: "lab", label: "Laboratorio", icon: "🧪" },
+  { id: "imaging", label: "Imagenología", icon: "🩻" },
   { id: "referrals", label: "Interconsulta", icon: "👨‍⚕️" },
   { id: "invoices", label: "Facturas", icon: "💰" },
   { id: "documents", label: "Documentos", icon: "📄" },
