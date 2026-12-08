@@ -20,5 +20,6 @@ describe("clinical-action-workspace", () => {
   it("expone etiquetas legibles para módulos del action bar", () => {
     assert.equal(clinicalActionModuleLabel("prescriptions"), "Recetas");
     assert.equal(clinicalActionModuleLabel("orders"), "Órdenes");
+    assert.equal(clinicalActionModuleLabel("imaging"), "Imagenología");
   });
 });
