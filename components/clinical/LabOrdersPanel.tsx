@@ -203,7 +203,6 @@ export function LabOrdersPanel({
         <span>🧪</span> Órdenes de laboratorio
       </h3>
       <InternationalReferenceSearch domain="laboratory" />
-      <InternationalReferenceSearch domain="imaging" />
       {loading ? (
         <p className="text-sm text-gray-500">Cargando órdenes...</p>
       ) : (
