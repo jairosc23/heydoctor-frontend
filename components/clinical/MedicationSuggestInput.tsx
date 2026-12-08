@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { InternationalReferenceSearch } from "./InternationalReferenceSearch";
 import { suggestMedicationPresentations } from "@/lib/services/prescriptions";
 import { formatPresentationSecondaryLine } from "@/lib/prescription-catalog";
 import type { SmartMedicationSuggestion } from "@/lib/types/drug-catalog";
@@ -268,6 +269,9 @@ export function MedicationSuggestInput({
           ) : null}
         </ul>
       ) : null}
+      {!disabled && trimmed.length >= minChars && !loading && suggestions.length === 0 && (
+        <InternationalReferenceSearch domain="medication" searchTerm={trimmed} />
+      )}
     </div>
   );
 }
