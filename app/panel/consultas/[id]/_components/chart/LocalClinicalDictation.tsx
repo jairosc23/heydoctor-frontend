@@ -38,6 +38,7 @@ export function LocalClinicalDictation({
   const [target, setTarget] = useState<VoiceTarget>("anamnesis");
   const [draft, setDraft] = useState<VoiceDraft>({ anamnesis: "", treatment: "" });
   const [busy, setBusy] = useState(false);
+  const sessionLock = useRef(false);
   const [message, setMessage] = useState("");
   const recognition = useRef<LocalRecognition | null>(null);
   const generation = useRef(0);
@@ -49,6 +50,7 @@ export function LocalClinicalDictation({
     const active = recognition.current;
     recognition.current = null;
     active?.abort();
+    sessionLock.current = false;
     setBusy(false);
   }
   useEffect(() => () => {
@@ -61,16 +63,18 @@ export function LocalClinicalDictation({
       generation.current++;
       recognition.current?.abort();
       recognition.current = null;
-      setBusy(false);
+      sessionLock.current = false;
+    setBusy(false);
       setOpen(false);
       setDraft({ anamnesis: "", treatment: "" });
     }
   }, [editable]);
 
-  async function start(install = false) {
-    if (!enabled.current || recognition.current || busy) return;
+  async function start(field: VoiceTarget, install = false) {
+    if (!enabled.current || recognition.current || sessionLock.current) return;
+    sessionLock.current = true;
     const token = ++generation.current;
-    const field = target;
+    setTarget(field);
     setBusy(true);
     setMessage("");
     const requestedLanguage = installLanguage;
@@ -121,20 +125,23 @@ export function LocalClinicalDictation({
       };
       instance.onerror = () => {
         if (token !== generation.current) return;
-        setMessage("No se pudo completar el dictado local. Revise los permisos del micrófono.");
+        setMessage("Dictado local interrumpido. Puede conservar y revisar el texto obtenido o volver a iniciar.");
         recognition.current = null;
-        setBusy(false);
+        sessionLock.current = false;
+    setBusy(false);
       };
       instance.onend = () => {
         if (token !== generation.current) return;
         recognition.current = null;
-        setBusy(false);
+        sessionLock.current = false;
+    setBusy(false);
       };
       instance.start();
     } catch (error) {
       if (token !== generation.current) return;
       recognition.current = null;
-      setBusy(false);
+      sessionLock.current = false;
+    setBusy(false);
       setMessage(error instanceof Error ? error.message : "Dictado local no disponible.");
     }
   }
@@ -152,14 +159,15 @@ export function LocalClinicalDictation({
           <select aria-label="Campo para dictado" value={target} disabled={busy} onChange={e => setTarget(e.target.value as VoiceTarget)} className="rounded border p-2 text-sm">
             <option value="anamnesis">Anamnesis</option><option value="treatment">Tratamiento</option>
           </select>
-          <button type="button" disabled={busy} onClick={() => void start()} className="rounded border px-3 py-2 text-xs font-semibold">Iniciar micrófono</button>
+          <button type="button" disabled={busy} onClick={() => void start(target)} className="rounded border px-3 py-2 text-xs font-semibold">Iniciar micrófono</button>
           <button type="button" disabled={!busy} onClick={() => recognition.current ? recognition.current.stop() : cancel()} className="rounded border px-3 py-2 text-xs font-semibold">Detener</button>
         </div>
-        {installLanguage ? <button type="button" disabled={busy} onClick={() => void start(true)} className="rounded border border-primary px-3 py-2 text-xs font-semibold text-primary">Instalar idioma local ({installLanguage})</button> : null}
+        {installLanguage ? <button type="button" disabled={busy} onClick={() => void start(target, true)} className="rounded border border-primary px-3 py-2 text-xs font-semibold text-primary">Instalar idioma local ({installLanguage})</button> : null}
         <p role="status" className="text-xs text-slate-600">{busy ? (message || "Preparando o escuchando localmente…") : message}</p>
         {(["anamnesis", "treatment"] as const).map(field => <label key={field} className="block text-xs font-semibold">
           {field === "anamnesis" ? "Borrador de anamnesis" : "Borrador de tratamiento"}
-          <textarea rows={4} value={draft[field]} onChange={e => setDraft(previous => ({...previous, [field]: e.target.value}))} className="mt-1 w-full rounded border p-2 text-sm font-normal" />
+          <button type="button" disabled={busy} onClick={() => void start(field)} className="ml-2 rounded border border-primary px-2 py-1 text-primary">Dictar {field === "anamnesis" ? "anamnesis" : "tratamiento"}</button>
+          <textarea rows={4} value={draft[field]} onFocus={() => { if (!sessionLock.current) setTarget(field); }} onChange={e => setDraft(previous => ({...previous, [field]: e.target.value}))} className="mt-1 w-full rounded border p-2 text-sm font-normal" />
         </label>)}
         <button type="button" disabled={busy || !Object.values(draft).some(value => value.trim())} onClick={() => {
           if (!enabled.current || busy) return;
