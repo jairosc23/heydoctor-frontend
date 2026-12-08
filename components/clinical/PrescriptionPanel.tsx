@@ -47,6 +47,7 @@ import {
   type ContinuityHandoffRequest,
   type ContinuityHandoffResult,
 } from "@/lib/composer-intake";
+import { InternationalReferenceSearch } from "./InternationalReferenceSearch";
 import { PrescriptionComposer } from "./PrescriptionComposer";
 import { MedicationOrderBuilder } from "@/components/medication-order";
 import {
@@ -483,6 +484,7 @@ export function PrescriptionPanel({
       <h3 className="mb-3 flex items-center gap-2 font-medium text-gray-700">
         <span>💊</span> Recetas médicas
       </h3>
+      <InternationalReferenceSearch domain="medication" />
       {loading ? (
         <p className="text-sm text-gray-500">Cargando recetas...</p>
       ) : (
