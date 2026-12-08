@@ -19,6 +19,7 @@ import {
   inferLabOrderStatus,
   sortOrdersByStatusThenDate,
 } from "@/lib/orders-command-center";
+import { LabCatalogInput } from "./LabCatalogInput";
 import { InternationalReferenceSearch } from "./InternationalReferenceSearch";
 import { OrdersEmptyState } from "./orders/OrdersEmptyState";
 import { UnifiedOrderCard } from "./orders/UnifiedOrderCard";
@@ -316,14 +317,7 @@ export function LabOrdersPanel({
                 key={idx}
                 className="border border-gray-100 rounded p-2 space-y-1"
               >
-                <input
-                  type="text"
-                  value={exam.exam}
-                  onChange={(e) => updateExam(idx, { exam: e.target.value })}
-                  aria-label={`Nombre del examen ${idx + 1}`}
-                  placeholder="Examen"
-                  className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
+                <LabCatalogInput value={exam.exam} index={idx} onChange={value => updateExam(idx, { exam: value })} />
                 <div className="grid grid-cols-2 gap-1">
                   <select
                     value={exam.priority ?? "routine"}
