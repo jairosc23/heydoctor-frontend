@@ -16,13 +16,13 @@ type ReferenceItem = {
 type Result = { data: { items: ReferenceItem[]; referenceOnly: true; selectableForClinicalOrders: false } };
 const labels: Record<Domain, string> = { laboratory: "Laboratorio", imaging: "Imagenología", medication: "Medicamentos" };
 
-export function InternationalReferenceSearch({ domain }: { domain: Domain }) {
+export function InternationalReferenceSearch({ domain, searchTerm }: { domain: Domain; searchTerm?: string }) {
   const { user } = useAuth();
   const id = useId();
   const [query, setQuery] = useState("");
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{ key: string; items: ReferenceItem[]; state: "ready" | "error" } | null>(null);
-  const term = query.trim();
+  const term = (searchTerm ?? query).trim();
   const key = JSON.stringify([user?.id, user?.clinicId, domain, term, retry]);
   const enabled = Boolean(user?.id && user?.clinicId && term.length >= 2);
   useEffect(() => {
@@ -46,11 +46,11 @@ export function InternationalReferenceSearch({ domain }: { domain: Domain }) {
   }, [enabled, key, domain, term]);
   const current = enabled && result?.key === key ? result : null;
   return (
-    <details className="my-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+    <details open={searchTerm !== undefined ? true : undefined} className="my-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
       <summary className="cursor-pointer font-medium text-slate-800">Catálogo internacional · {labels[domain]}</summary>
       <p className="my-2 text-xs text-slate-600">Consulta de referencia. No añade órdenes ni medicamentos a la receta. {domain === "medication" ? "RxNorm no acredita autorización sanitaria local." : "LOINC: las traducciones disponibles pueden variar según el idioma."}</p>
-      <label htmlFor={id} className="text-sm font-medium">Buscar por nombre o código</label>
-      <input id={id} value={query} maxLength={128} onChange={e => setQuery(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" autoComplete="off" />
+      {searchTerm === undefined && <><label htmlFor={id} className="text-sm font-medium">Buscar por nombre o código</label>
+      <input id={id} value={query} maxLength={128} onChange={e => setQuery(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" autoComplete="off" /></>}
       <div aria-live="polite" className="mt-2 text-sm">
         {!enabled && <p>Escriba al menos dos caracteres.</p>}
         {enabled && !current && <p role="status">Buscando referencias…</p>}
