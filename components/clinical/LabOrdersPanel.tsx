@@ -19,6 +19,7 @@ import {
   inferLabOrderStatus,
   sortOrdersByStatusThenDate,
 } from "@/lib/orders-command-center";
+import { InternationalReferenceSearch } from "./InternationalReferenceSearch";
 import { OrdersEmptyState } from "./orders/OrdersEmptyState";
 import { UnifiedOrderCard } from "./orders/UnifiedOrderCard";
 
@@ -201,6 +202,8 @@ export function LabOrdersPanel({
       <h3 className="font-medium text-gray-700 mb-3 flex items-center gap-2">
         <span>🧪</span> Órdenes de laboratorio
       </h3>
+      <InternationalReferenceSearch domain="laboratory" />
+      <InternationalReferenceSearch domain="imaging" />
       {loading ? (
         <p className="text-sm text-gray-500">Cargando órdenes...</p>
       ) : (
