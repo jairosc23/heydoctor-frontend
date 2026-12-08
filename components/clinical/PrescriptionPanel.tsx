@@ -9,6 +9,7 @@ import {
   downloadPrescriptionPdf,
   type PrescriptionRecord,
 } from "@/lib/services";
+import { heydoctorApi } from "@/lib/heydoctor-api";
 import { toClinicalUserError } from "@/lib/clinical-user-error";
 import { confirmEmitClassForPersist } from "@/lib/hab-authority/api";
 import {
@@ -97,6 +98,26 @@ export function PrescriptionPanel({
   const [confirmationGateChecked, setConfirmationGateChecked] = useState(false);
   const [protocolIdInput, setProtocolIdInput] = useState("");
   const [hydrating, setHydrating] = useState(false);
+  type PublishedProtocol = { id: string; name: string; specialty?: string | null; status: string; currentPublishedVersionId?: string | null };
+  const [protocols, setProtocols] = useState<PublishedProtocol[]>([]);
+  const [protocolState, setProtocolState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [protocolReload, setProtocolReload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setProtocols([]);
+    setProtocolIdInput("");
+    if (!user?.id || !user.clinicId) { setProtocolState("idle"); return; }
+    setProtocolState("loading");
+    void heydoctorApi.get<PublishedProtocol[]>("/clinical-protocols?status=published").then(rows => {
+      if (!Array.isArray(rows)) throw new Error("Invalid protocol list");
+      if (active) {
+        setProtocols(rows.filter(p => p.status === "published" && p.currentPublishedVersionId && p.id && p.name)
+          .sort((a,b) => a.name.localeCompare(b.name, "es")));
+        setProtocolState("ready");
+      }
+    }).catch(() => { if (active) setProtocolState("error"); });
+    return () => { active = false; };
+  }, [user?.id, user?.clinicId, protocolReload]);
 
   const assistActive = Boolean(compositionState?.assistanceSession);
 
@@ -328,8 +349,8 @@ export function PrescriptionPanel({
 
   const handleHydrateProtocol = async () => {
     const protocolId = protocolIdInput.trim();
-    if (!protocolId) {
-      setError("Indique el ID del protocolo publicado");
+    if (protocolState !== "ready" || !protocols.some(p => p.id === protocolId)) {
+      setError("Seleccione un protocolo publicado disponible");
       return;
     }
     setHydrating(true);
@@ -556,21 +577,22 @@ export function PrescriptionPanel({
               </p>
               <div className="flex flex-wrap items-end gap-2">
                 <label className="min-w-[12rem] flex-1 text-xs text-slate-600">
-                  ID protocolo publicado
-                  <input
-                    type="text"
+                  Protocolo publicado
+                  <select
                     value={protocolIdInput}
                     onChange={(e) => setProtocolIdInput(e.target.value)}
-                    placeholder="UUID del protocolo"
                     className="mt-1 w-full rounded border border-gray-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     data-testid="assist-protocol-id-input"
-                    disabled={hydrating}
-                  />
+                    disabled={hydrating || protocolState !== "ready" || protocols.length === 0}
+                  >
+                    <option value="">Seleccione un protocolo</option>
+                    {protocols.map(p => <option key={p.id} value={p.id}>{p.name}{p.specialty ? " · " + p.specialty : ""}</option>)}
+                  </select>
                 </label>
                 <button
                   type="button"
                   onClick={() => void handleHydrateProtocol()}
-                  disabled={hydrating || !protocolIdInput.trim()}
+                  disabled={hydrating || protocolState !== "ready" || !protocols.some(p => p.id === protocolIdInput)}
                   className="rounded bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
                   data-testid="assist-hydrate-button"
                 >
@@ -587,10 +609,10 @@ export function PrescriptionPanel({
                   </button>
                 ) : null}
               </div>
-              <p className="text-[11px] text-slate-500">
-                Contrato de entrada: ClinicalAssistPrefillDraft. No evalúa
-                reglas ni emite automáticamente.
-              </p>
+              {protocolState === "loading" && <p role="status" className="text-xs">Cargando protocolos publicados…</p>}
+              {protocolState === "ready" && protocols.length === 0 && <p role="status" className="text-xs">No hay protocolos publicados disponibles para su clínica. Puede continuar con la receta manual.</p>}
+              {protocolState === "error" && <div role="alert" className="text-xs">No se pudo consultar el catálogo de protocolos. <button type="button" onClick={() => setProtocolReload(n => n + 1)} className="underline">Reintentar</button></div>}
+              <p className="text-[11px] text-slate-500">Asistencia opcional. Revise la propuesta antes de confirmar; no emite recetas automáticamente.</p>
             </div>
           ) : null}
 
