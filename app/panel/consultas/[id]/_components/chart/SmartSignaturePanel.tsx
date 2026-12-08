@@ -38,18 +38,46 @@ export function SmartSignaturePanel({ disabled, onSign }: {
   }
   async function configure() {
     const file = fileRef.current?.files?.[0];
-    if (!file || file.type !== "image/png" || file.size > 375000) {
-      setMessage("Seleccione una imagen PNG de hasta 375 KB.");
+    if (!file || !["image/png", "image/jpeg"].includes(file.type) || file.size > 5_000_000) {
+      setMessage("Seleccione una imagen PNG, JPG o JPEG de hasta 5 MB.");
       return;
     }
     if (!enroll) return;
     await run(async () => {
-      const reader = new FileReader();
-      const image = await new Promise<string>((resolve, reject) => {
-        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Invalid image"));
-        reader.onerror = () => reject(new Error("Read failed"));
-        reader.readAsDataURL(file);
-      });
+      const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+      const png = [137,80,78,71,13,10,26,10].every((value, index) => header[index] === value);
+      const jpeg = header[0] === 255 && header[1] === 216 && header[2] === 255;
+      if (!(file.type === "image/png" && png) && !(file.type === "image/jpeg" && jpeg)) {
+        setMessage("El archivo no es una imagen PNG o JPEG válida.");
+        return;
+      }
+      const bitmap = await createImageBitmap(file);
+      let image = "";
+      try {
+        if (!bitmap.width || !bitmap.height || bitmap.width * bitmap.height > 40_000_000) {
+          setMessage("La imagen excede las dimensiones permitidas.");
+          return;
+        }
+        const canvas = document.createElement("canvas");
+        let scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
+        for (let attempt = 0; attempt < 9; attempt++) {
+          canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+          canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+          const context = canvas.getContext("2d");
+          if (!context) throw new Error("Canvas unavailable");
+          context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          image = canvas.toDataURL("image/png");
+          if (image.startsWith("data:image/png;base64,") && image.length - "data:image/png;base64,".length <= 500000) break;
+          image = "";
+          scale *= 0.75;
+        }
+        canvas.width = canvas.height = 0;
+      } finally { bitmap.close(); }
+      if (!image) {
+        setMessage("No se pudo normalizar la firma dentro del límite de almacenamiento. Use una imagen más pequeña.");
+        return;
+      }
+      if (!active.current) return;
       const result = await heydoctorApi.fetch<SignatureState>(ENDPOINT, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }),
       });
@@ -67,8 +95,8 @@ export function SmartSignaturePanel({ disabled, onSign }: {
       <p className="text-xs text-slate-600">Firma gráfica privada. Cada acto requiere su autorización expresa; no equivale por sí solo a una firma electrónica avanzada.</p>
       {state ? <>
         <p className="text-xs font-semibold">{state.configured ? "Firma privada configurada" : "Sin firma privada configurada"}</p>
-        <label className="block text-xs">Configurar o reemplazar firma (PNG)
-          <input ref={fileRef} type="file" accept="image/png" disabled={blocked} className="mt-1 block max-w-full text-xs" onChange={() => setEnroll(false)} />
+        <label className="block text-xs">Configurar o reemplazar firma (PNG, JPG o JPEG)
+          <input ref={fileRef} type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" disabled={blocked} className="mt-1 block max-w-full text-xs" onChange={() => setEnroll(false)} />
         </label>
         <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={enroll} disabled={blocked} onChange={e => setEnroll(e.target.checked)} />Autorizo almacenar esta imagen como mi firma gráfica privada.</label>
         <button type="button" disabled={blocked || !enroll} onClick={() => void configure()} className="rounded border border-primary px-3 py-2 text-xs text-primary disabled:opacity-50">Guardar firma privada</button>
