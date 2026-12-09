@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { heydoctorApi } from "@/lib/heydoctor-api";
 import { useAuth } from "@/lib/context/AuthContext";
+import { NationalReferenceSearch } from "./NationalReferenceSearch";
 
 type Domain = "laboratory" | "imaging" | "medication";
 type ReferenceItem = {
@@ -46,6 +47,8 @@ export function InternationalReferenceSearch({ domain, searchTerm }: { domain: D
   }, [enabled, key, domain, term]);
   const current = enabled && result?.key === key ? result : null;
   return (
+    <>
+    <NationalReferenceSearch domain={domain} searchTerm={searchTerm} />
     <details open={searchTerm !== undefined ? true : undefined} className="my-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
       <summary className="cursor-pointer font-medium text-slate-800">Catálogo internacional · {labels[domain]}</summary>
       <p className="my-2 text-xs text-slate-600">Consulta de referencia. No añade órdenes ni medicamentos a la receta. {domain === "medication" ? "RxNorm no acredita autorización sanitaria local." : "LOINC: las traducciones disponibles pueden variar según el idioma."}</p>
@@ -67,5 +70,6 @@ export function InternationalReferenceSearch({ domain, searchTerm }: { domain: D
         ))}</ul>}
       </div>
     </details>
+    </>
   );
 }
