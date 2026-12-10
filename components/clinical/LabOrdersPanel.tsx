@@ -123,7 +123,7 @@ export function LabOrdersPanel({
       if (p.some((e) => e.exam === exam)) return p;
       const next = [...p];
       const emptyIdx = next.findIndex((e) => !e.exam.trim());
-      if (emptyIdx >= 0) next[emptyIdx] = { ...next[emptyIdx], exam };
+      if (emptyIdx >= 0) next[emptyIdx] = { ...next[emptyIdx], exam, catalogItemId: undefined, catalogCode: undefined };
       else next.push({ exam, priority: "routine" });
       return next;
     });
@@ -141,7 +141,7 @@ export function LabOrdersPanel({
     try {
       await saveLabTemplate({
         name: templateName.trim(),
-        exams: valid,
+        exams: valid.map(({ catalogCode: _catalogCode, ...exam }) => exam),
         isFavorite: true,
       });
       await reload();
@@ -317,7 +317,7 @@ export function LabOrdersPanel({
                 key={idx}
                 className="border border-gray-100 rounded p-2 space-y-1"
               >
-                <LabCatalogInput value={exam.exam} index={idx} onChange={value => updateExam(idx, { exam: value })} />
+                <LabCatalogInput value={exam.exam} index={idx} onChange={(value, catalogItemId) => updateExam(idx, { exam: value, catalogItemId, catalogCode: undefined })} />
                 <div className="grid grid-cols-2 gap-1">
                   <select
                     value={exam.priority ?? "routine"}
