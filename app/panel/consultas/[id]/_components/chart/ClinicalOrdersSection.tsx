@@ -7,6 +7,7 @@ import {
   type ClinicalOrderHttpView,
   type ClinicalOrderListItem,
 } from "@/lib/clinical-orders";
+import { ImagingOrdersPanel } from "./ImagingOrdersPanel";
 import { ClinicalEncounterSection } from "./ClinicalEncounterSection";
 
 export interface ClinicalOrdersSectionProps {
@@ -123,6 +124,7 @@ export function ClinicalOrdersSection({
       title="Clinical Orders"
       id="encounter-section-23"
     >
+      {consultationId && process.env.NEXT_PUBLIC_IMAGING_ORDERS_ENABLED === "true" && <ImagingOrdersPanel key={consultationId} consultationId={consultationId} />}
       <p className="mb-hd-2 text-sm text-slate-600">
         Preview HTTP del Clinical Orders Engine. Representa OrderView, Gate y
         Capability. No emite, no despacha y no genera PDF.
