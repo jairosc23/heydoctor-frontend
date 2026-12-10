@@ -47,7 +47,7 @@ export function ClinicalActionBar({
         data-testid="clinical-action-bar"
         className="border-t border-hd-border-subtle bg-hd-surface-chrome/95 px-0 py-hd-2"
       >
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center gap-1.5 xl:pl-[calc(220px+0.75rem)]">
           {CLINICAL_ACTION_MODULES.map((module) => {
             const isActive = sheetOpen && activeModule === module.id;
             return (

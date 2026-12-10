@@ -67,7 +67,10 @@ export function ImagingOrdersPanel({ consultationId }: { consultationId: string 
     {available && <>
       <p className="text-xs text-slate-500">Indicación manual por el médico. El catálogo nacional aún no está habilitado.</p>
       <InternationalReferenceSearch domain="imaging" onReviewDraft={item=>setReferenceDraft({label:item.translatedDisplay||item.displayEn,code:item.code})} />
-      {referenceDraft && <div className="rounded border border-amber-300 p-2 text-xs"><p>Referencia LOINC {referenceDraft.code} · {referenceDraft.label}</p><p>Revise el estudio y registre una indicación médica independiente; esta referencia no acredita una prestación local.</p><button type="button" className="underline" onClick={()=>setReferenceDraft(null)}>Descartar referencia</button></div>}
+      {referenceDraft && <div className="rounded border border-amber-300 p-2 text-xs"><p>Referencia LOINC {referenceDraft.code} · {referenceDraft.label}</p><p>Revise el estudio y registre una indicación médica independiente; esta referencia no acredita una prestación local.</p><button type="button" disabled={busy || Boolean(study.trim()) || referenceDraft.label.length > 256} className="mr-3 underline" onClick={() => {
+        setStudy(referenceDraft.label);
+        setReferenceDraft(null);
+      }}>Usar nombre en el estudio</button><button type="button" className="underline" onClick={()=>setReferenceDraft(null)}>Descartar referencia</button></div>}
       <fieldset disabled={busy} className="space-y-hd-2">
         <label className="block text-xs font-medium">Estudio<input className={field} value={study} maxLength={256} onChange={e=>setStudy(e.target.value)} /></label>
         <label className="block text-xs font-medium">Región anatómica<input className={field} value={region} maxLength={256} onChange={e=>setRegion(e.target.value)} /></label>

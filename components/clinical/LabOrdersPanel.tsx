@@ -206,9 +206,9 @@ export function LabOrdersPanel({
       </h3>
       <InternationalReferenceSearch domain="laboratory" onReviewDraft={item => setReferenceDraft({label:item.translatedDisplay || item.displayEn,code:item.code})} />
       {referenceDraft && <section className="mb-3 rounded border border-amber-300 p-3 text-sm" aria-label="Revisión de referencia de laboratorio">
-        <p>Referencia LOINC {referenceDraft.code}. No constituye una prestación local validada. Revise y escriba la indicación clínica independiente.</p>
+        <p>Referencia LOINC {referenceDraft.code}. No constituye una prestación local validada. Revise el nombre antes de incorporarlo al borrador.</p>
         <p className="font-medium">{referenceDraft.label}</p>
-        <button type="button" className="mt-2 underline" onClick={() => {setReferenceDraft(null); document.getElementById("lab-order-form")?.scrollIntoView({block:"start"});}}>Ir a indicación manual</button>
+        <button type="button" className="mt-2 underline" disabled={creating} onClick={() => {addSuggested(referenceDraft.label); setReferenceDraft(null); document.getElementById("lab-order-form")?.scrollIntoView({block:"start"});}}>Usar nombre en el borrador</button>
         <button type="button" className="ml-3 underline" onClick={() => setReferenceDraft(null)}>Descartar</button>
       </section>}
       {loading ? (

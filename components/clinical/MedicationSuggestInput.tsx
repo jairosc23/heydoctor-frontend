@@ -270,7 +270,16 @@ export function MedicationSuggestInput({
         </ul>
       ) : null}
       {!disabled && trimmed.length >= minChars && !loading && suggestions.length === 0 && (
-        <InternationalReferenceSearch domain="medication" searchTerm={trimmed} />
+        <InternationalReferenceSearch
+          domain="medication"
+          searchTerm={trimmed}
+          onReviewDraft={onCreateManual ? item => {
+            const label = item.translatedDisplay || item.displayEn;
+            onCreateManual(label);
+            setInput(label);
+            setOpen(false);
+          } : undefined}
+        />
       )}
     </div>
   );

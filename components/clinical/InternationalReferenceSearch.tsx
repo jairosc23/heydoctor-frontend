@@ -65,7 +65,7 @@ export function InternationalReferenceSearch({ domain, searchTerm, onReviewDraft
             <p className="text-xs text-slate-600">{domain === "medication" ? "RxNorm" : "LOINC"} {item.code} · {item.translatedDisplay ? item.translationLocale : "en"}</p>
             {item.translatedDisplay && <p className="text-xs">{item.displayEn}</p>}
             {domain === "medication" && <p className="text-xs">Autorización sanitaria no verificada.</p>}
-            {domain !== "medication" && onReviewDraft && <button type="button" className="mt-2 rounded border border-teal-600 px-2 py-1 text-xs font-medium text-teal-800" onClick={() => onReviewDraft(item)}>Revisar para indicación manual</button>}
+            {onReviewDraft && <button type="button" className="mt-2 rounded border border-teal-600 px-2 py-1 text-xs font-medium text-teal-800" onClick={() => onReviewDraft(item)}>Revisar para indicación manual</button>}
             {item.copyrightNotice && <p className="text-xs">{item.copyrightNotice}</p>}
           </li>
         ))}</ul>}
