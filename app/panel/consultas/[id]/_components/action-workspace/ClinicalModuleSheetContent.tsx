@@ -5,6 +5,7 @@ import {
   PrescriptionPanel,
   ReferralsPanel,
 } from "@/components/clinical";
+import { ImagingOrdersPanel } from "../chart/ImagingOrdersPanel";
 import { InternationalReferenceSearch } from "@/components/clinical/InternationalReferenceSearch";
 import type {
   ActionBarHandlers,
@@ -113,7 +114,12 @@ export function ClinicalModuleSheetContent({
       {activeModule === "imaging" && patientId ? (
         <section aria-label="Imagenología" data-testid="imaging-workspace">
           <h3 className="font-semibold text-slate-800">Imagenología</h3>
-          <p className="text-sm text-slate-600">Catálogo de referencia internacional. La emisión de órdenes imagenológicas requiere un flujo clínico validado.</p>
+          {process.env.NEXT_PUBLIC_IMAGING_ORDERS_ENABLED === "true" ? (
+            <ImagingOrdersPanel key={consultationId} consultationId={consultationId} />
+          ) : (
+            <p className="text-sm text-slate-600">Emisión de imagenología no habilitada en este entorno.</p>
+          )}
+          <p className="text-sm text-slate-600">Referencias internacionales complementarias, no seleccionables para emisión.</p>
           <InternationalReferenceSearch domain="imaging" />
         </section>
       ) : null}
