@@ -4,7 +4,7 @@ import { heydoctorApi } from "@/lib/heydoctor-api";
 import { useAuth } from "@/lib/context/AuthContext";
 
 type Item = { id: string; code: string; nameEs: string; isActive: boolean };
-export function LabCatalogInput({ value, onChange, index }: { value: string; onChange: (value: string) => void; index: number }) {
+export function LabCatalogInput({ value, onChange, index }: { value: string; onChange: (value: string, catalogItemId?: string) => void; index: number }) {
   const { user } = useAuth();
   const id = useId();
   const [focused, setFocused] = useState(false);
@@ -37,7 +37,7 @@ export function LabCatalogInput({ value, onChange, index }: { value: string; onC
       {current?.error && <p role="alert">Catálogo no disponible. <button type="button" className="underline" onClick={() => setRetry(n => n + 1)}>Reintentar</button></p>}
       {current && !current.error && !current.items.length && <p>Sin coincidencias en catálogo activo. Puede indicar el examen manualmente.</p>}
       {current && !current.error && current.items.length > 0 && <ul className="max-h-48 overflow-auto">{current.items.map(item => <li key={item.id}>
-        <button type="button" className="w-full rounded p-2 text-left hover:bg-teal-50 focus:bg-teal-50" onClick={() => { onChange(item.nameEs); setFocused(false); }}>{item.nameEs} <span className="text-slate-500">· {item.code}</span></button>
+        <button type="button" className="w-full rounded p-2 text-left hover:bg-teal-50 focus:bg-teal-50" onClick={() => { onChange(item.nameEs, item.id); setFocused(false); }}>{item.nameEs} <span className="text-slate-500">· {item.code}</span></button>
       </li>)}</ul>}
     </div>}
   </div>;
