@@ -2,12 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { heydoctorApi, getApiErrorMessage } from "@/lib/heydoctor-api";
 import { confirmEmitClassForPersist } from "@/lib/hab-authority/api";
+import { InternationalReferenceSearch } from "@/components/clinical/InternationalReferenceSearch";
 import { downloadClinicalPdf } from "@/lib/download-clinical-pdf";
 
 type Order = { id: string; study: string; region: string; reason: string; priority: string; createdAt: string };
 type Priority = "routine" | "urgent" | "stat";
 
 export function ImagingOrdersPanel({ consultationId }: { consultationId: string }) {
+  const [referenceDraft, setReferenceDraft] = useState<{label:string;code:string}|null>(null);
   const [study, setStudy] = useState("");
   const [region, setRegion] = useState("");
   const [reason, setReason] = useState("");
@@ -64,6 +66,8 @@ export function ImagingOrdersPanel({ consultationId }: { consultationId: string 
     {!available && <button type="button" disabled={busy} onClick={()=>setRevision(n=>n+1)} className="text-sm font-medium text-primary">Actualizar disponibilidad</button>}
     {available && <>
       <p className="text-xs text-slate-500">Indicación manual por el médico. El catálogo nacional aún no está habilitado.</p>
+      <InternationalReferenceSearch domain="imaging" onReviewDraft={item=>setReferenceDraft({label:item.translatedDisplay||item.displayEn,code:item.code})} />
+      {referenceDraft && <div className="rounded border border-amber-300 p-2 text-xs"><p>Referencia LOINC {referenceDraft.code} · {referenceDraft.label}</p><p>Revise el estudio y registre una indicación médica independiente; esta referencia no acredita una prestación local.</p><button type="button" className="underline" onClick={()=>setReferenceDraft(null)}>Descartar referencia</button></div>}
       <fieldset disabled={busy} className="space-y-hd-2">
         <label className="block text-xs font-medium">Estudio<input className={field} value={study} maxLength={256} onChange={e=>setStudy(e.target.value)} /></label>
         <label className="block text-xs font-medium">Región anatómica<input className={field} value={region} maxLength={256} onChange={e=>setRegion(e.target.value)} /></label>

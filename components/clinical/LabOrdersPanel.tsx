@@ -54,6 +54,7 @@ export function LabOrdersPanel({
   const [creating, setCreating] = useState(false);
   const emitInFlightRef = useRef(false);
   const [exams, setExams] = useState<LabExamItem[]>([emptyExam()]);
+  const [referenceDraft, setReferenceDraft] = useState<{ label: string; code: string } | null>(null);
   const [templateName, setTemplateName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -203,7 +204,13 @@ export function LabOrdersPanel({
       <h3 className="font-medium text-gray-700 mb-3 flex items-center gap-2">
         <span>🧪</span> Órdenes de laboratorio
       </h3>
-      <InternationalReferenceSearch domain="laboratory" />
+      <InternationalReferenceSearch domain="laboratory" onReviewDraft={item => setReferenceDraft({label:item.translatedDisplay || item.displayEn,code:item.code})} />
+      {referenceDraft && <section className="mb-3 rounded border border-amber-300 p-3 text-sm" aria-label="Revisión de referencia de laboratorio">
+        <p>Referencia LOINC {referenceDraft.code}. No constituye una prestación local validada. Revise y escriba la indicación clínica independiente.</p>
+        <p className="font-medium">{referenceDraft.label}</p>
+        <button type="button" className="mt-2 underline" onClick={() => {setReferenceDraft(null); document.getElementById("lab-order-form")?.scrollIntoView({block:"start"});}}>Ir a indicación manual</button>
+        <button type="button" className="ml-3 underline" onClick={() => setReferenceDraft(null)}>Descartar</button>
+      </section>}
       {loading ? (
         <p className="text-sm text-gray-500">Cargando órdenes...</p>
       ) : (

@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/context/AuthContext";
 import { NationalReferenceSearch } from "./NationalReferenceSearch";
 
 type Domain = "laboratory" | "imaging" | "medication";
-type ReferenceItem = {
+export type ReferenceItem = {
   code: string;
   displayEn: string;
   translatedDisplay?: string | null;
@@ -17,7 +17,7 @@ type ReferenceItem = {
 type Result = { data: { items: ReferenceItem[]; referenceOnly: true; selectableForClinicalOrders: false } };
 const labels: Record<Domain, string> = { laboratory: "Laboratorio", imaging: "Imagenología", medication: "Medicamentos" };
 
-export function InternationalReferenceSearch({ domain, searchTerm }: { domain: Domain; searchTerm?: string }) {
+export function InternationalReferenceSearch({ domain, searchTerm, onReviewDraft }: { domain: Domain; searchTerm?: string; onReviewDraft?: (item: ReferenceItem) => void }) {
   const { user } = useAuth();
   const id = useId();
   const [query, setQuery] = useState("");
@@ -51,7 +51,7 @@ export function InternationalReferenceSearch({ domain, searchTerm }: { domain: D
     <NationalReferenceSearch domain={domain} searchTerm={searchTerm} />
     <details open={searchTerm !== undefined ? true : undefined} className="my-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
       <summary className="cursor-pointer font-medium text-slate-800">Catálogo internacional · {labels[domain]}</summary>
-      <p className="my-2 text-xs text-slate-600">Consulta de referencia. No añade órdenes ni medicamentos a la receta. {domain === "medication" ? "RxNorm no acredita autorización sanitaria local." : "LOINC: las traducciones disponibles pueden variar según el idioma."}</p>
+      <p className="my-2 text-xs text-slate-600">Consulta de referencia. No emite órdenes ni acredita elegibilidad clínica. {domain === "medication" ? "RxNorm no acredita autorización sanitaria local." : "LOINC: las traducciones disponibles pueden variar según el idioma."}</p>
       {searchTerm === undefined && <><label htmlFor={id} className="text-sm font-medium">Buscar por nombre o código</label>
       <input id={id} value={query} maxLength={128} onChange={e => setQuery(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" autoComplete="off" /></>}
       <div aria-live="polite" className="mt-2 text-sm">
@@ -65,6 +65,7 @@ export function InternationalReferenceSearch({ domain, searchTerm }: { domain: D
             <p className="text-xs text-slate-600">{domain === "medication" ? "RxNorm" : "LOINC"} {item.code} · {item.translatedDisplay ? item.translationLocale : "en"}</p>
             {item.translatedDisplay && <p className="text-xs">{item.displayEn}</p>}
             {domain === "medication" && <p className="text-xs">Autorización sanitaria no verificada.</p>}
+            {domain !== "medication" && onReviewDraft && <button type="button" className="mt-2 rounded border border-teal-600 px-2 py-1 text-xs font-medium text-teal-800" onClick={() => onReviewDraft(item)}>Revisar para indicación manual</button>}
             {item.copyrightNotice && <p className="text-xs">{item.copyrightNotice}</p>}
           </li>
         ))}</ul>}

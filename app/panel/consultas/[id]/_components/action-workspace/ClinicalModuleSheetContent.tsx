@@ -120,7 +120,7 @@ export function ClinicalModuleSheetContent({
             <p className="text-sm text-slate-600">Emisión de imagenología no habilitada en este entorno.</p>
           )}
           <p className="text-sm text-slate-600">Referencias internacionales complementarias, no seleccionables para emisión.</p>
-          <InternationalReferenceSearch domain="imaging" />
+          {process.env.NEXT_PUBLIC_IMAGING_ORDERS_ENABLED !== "true" && <InternationalReferenceSearch domain="imaging" />}
         </section>
       ) : null}
 
