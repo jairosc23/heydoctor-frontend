@@ -269,7 +269,7 @@ export function MedicationSuggestInput({
           ) : null}
         </ul>
       ) : null}
-      {!disabled && trimmed.length >= minChars && !loading && suggestions.length === 0 && (
+      {!disabled && trimmed.length >= minChars && (
         <InternationalReferenceSearch
           domain="medication"
           searchTerm={trimmed}
