@@ -8,6 +8,8 @@ const log = createClinicalLogger("clinical");
 
 export interface LabExamItem {
   exam: string;
+  catalogItemId?: string;
+  catalogCode?: string;
   priority?: string;
   reason?: string;
   observations?: string;
