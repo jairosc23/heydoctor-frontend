@@ -245,8 +245,8 @@ export function orderLineFromSelectedMedication(
     id,
     product: productFromSelectedMedication(line, jurisdictionCode),
     posology,
-    patientInstructions: line.instructions.trim() || undefined,
-    clinicalNotes: line.observations.trim() || undefined,
+    patientInstructions: line.instructions || undefined,
+    clinicalNotes: line.observations || undefined,
     legacyOverride,
   };
 }
