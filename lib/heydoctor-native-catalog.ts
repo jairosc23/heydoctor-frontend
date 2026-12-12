@@ -1,3 +1,4 @@
+import { reviewedDrafts } from "./heydoctor-reviewed-catalog";
 /** Original HeyDoctor draft terminology; not an official registry or a clinical recommendation.
  * Stable internal IDs; no external codes or copied external descriptions.
  * A selection supplies editable text only, never a verified presentation or a billing code.
@@ -835,6 +836,9 @@ export function searchNativeCatalog(domain:NativeCatalogDomain, query:string): N
   const term = norm(query.slice(0,128));
   if(term.length<2) return [];
   const tokens=term.split(/\s+/);
-  return names[domain].filter(row=>tokens.every(token=>norm(row[1]+" "+row[0]+" "+(row[2]??"")).includes(token)))
-    .slice(0,25).map(([id,label,region])=>({id:prefixes[domain]+"-"+id,label,...(region?{region}:{})}));
+  const base: NativeCatalogItem[]=names[domain].map(([id,label,region])=>({id:prefixes[domain]+"-"+id,label,...(region?{region}:{})}));
+  const ids=new Set(base.map(r=>r.id));
+  const labels=new Set(base.map(r=>norm(r.label+" "+(r.region??""))));
+  const extra=domain==="medication"?[]:reviewedDrafts(domain).filter(r=>!ids.has(r.id)&&!labels.has(norm(r.label+" "+(r.region??"")))).map(r=>({id:r.id,label:r.domain==="laboratory"?r.label+" · "+r.specimen:r.label,...(r.region?{region:r.region}:{})}));
+  return [...base,...extra].filter(row=>tokens.every(token=>norm(row.label+" "+row.id+" "+(row.region??"")).includes(token))).slice(0,25);
 }
