@@ -228,5 +228,5 @@ export function searchPharmaDrafts(q:string): PharmaDraftPresentation[] {
   const t=norm(q.slice(0,128)); if(t.length<2) return [];
   const ids=new Set(pharmaDraftPresentations.map(p=>p.id));
   const extra: PharmaDraftPresentation[]=reviewedDrafts("medication").filter(r=>!ids.has(r.id)).map(r=>({id:r.id,ingredient:r.ingredient!,strength:r.strength!,form:r.form!,route:r.route!,label:r.label,draftLabel:r.label}));
-  return [...pharmaDraftPresentations,...extra].filter(p=>t.split(/\s+/).every(token=>/^\d+(?:,\d+)?$/.test(token) ? (norm(p.strength).match(/\d+(?:,\d+)?/g)??[]).includes(token) : norm(p.label+" "+p.route).includes(token))).slice(0,25);
+  return [...pharmaDraftPresentations,...extra].filter(p=>t.split(/\s+/).every(token=>/^\d+(?:,\d+)?$/.test(token) ? (norm(p.strength).match(/\d+(?:,\d+)?/g)?.some(value=>value===token) ?? false) : norm(p.label+" "+p.route).includes(token))).slice(0,25);
 }
