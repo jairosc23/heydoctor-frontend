@@ -40,16 +40,53 @@ const groups: readonly (readonly [string,string,readonly Row[]])[] = [
  ["doxiciclina","Doxiciclina",[["100","100 mg","capsule","oral"]]],
  ["metronidazol","Metronidazol",[["500","500 mg","tablet","oral"]]],
  ["cefalexina","Cefalexina",[["500","500 mg","capsule","oral"]]],
- ["famotidina","Famotidina",[["20","20 mg","tablet","oral"],["40","40 mg","tablet","oral"]]]
+ ["famotidina","Famotidina",[["20","20 mg","tablet","oral"],["40","40 mg","tablet","oral"]]],
+ ["omeprazol","Omeprazol",[["20","20 mg","capsule","oral"],["40","40 mg","capsule","oral"]]],
+ ["pantoprazol","Pantoprazol",[["20","20 mg","tablet","oral"],["40","40 mg","tablet","oral"]]],
+ ["esomeprazol","Esomeprazol",[["20","20 mg","capsule","oral"],["40","40 mg","capsule","oral"]]],
+ ["valsartan","Valsartán",[["80","80 mg","tablet","oral"],["160","160 mg","tablet","oral"],["320","320 mg","tablet","oral"]]],
+ ["candesartan","Candesartán",[["8","8 mg","tablet","oral"],["16","16 mg","tablet","oral"],["32","32 mg","tablet","oral"]]],
+ ["telmisartan","Telmisartán",[["40","40 mg","tablet","oral"],["80","80 mg","tablet","oral"]]],
+ ["carvedilol","Carvedilol",[["6-25","6,25 mg","tablet","oral"],["12-5","12,5 mg","tablet","oral"],["25","25 mg","tablet","oral"]]],
+ ["ezetimiba","Ezetimiba",[["10","10 mg","tablet","oral"]]],
+ ["fenofibrato","Fenofibrato",[["145","145 mg","tablet","oral"]]],
+ ["linagliptina","Linagliptina",[["5","5 mg","tablet","oral"]]],
+ ["gliclazida","Gliclazida",[["30-mr","30 mg","tablet","oral","extended"],["60-mr","60 mg","tablet","oral","extended"]]],
+ ["glimepirida","Glimepirida",[["1","1 mg","tablet","oral"],["2","2 mg","tablet","oral"],["4","4 mg","tablet","oral"]]],
+ ["desloratadina","Desloratadina",[["5","5 mg","tablet","oral"],["0-5","0,5 mg/mL","syrup","oral"]]],
+ ["fexofenadina","Fexofenadina",[["120","120 mg","tablet","oral"],["180","180 mg","tablet","oral"]]],
+ ["montelukast","Montelukast",[["10","10 mg","tablet","oral"]]],
+ ["budesonida-nasal","Budesonida nasal",[["64","64 microgramos por actuación","spray","nasal"]]],
+ ["fluticasona-propionato-nasal","Fluticasona propionato nasal",[["50","50 microgramos por actuación","spray","nasal"]]],
+ ["mometasona-nasal","Mometasona nasal",[["50","50 microgramos por actuación","spray","nasal"]]],
+ ["budesonida-formoterol","Budesonida / formoterol",[["160-4-5","160 / 4,5 microgramos por dosis liberada","inhaler","inhalation"]]],
+ ["cefuroxima-axetilo","Cefuroxima axetilo",[["250","250 mg","tablet","oral"],["500","500 mg","tablet","oral"]]],
+ ["claritromicina","Claritromicina",[["250","250 mg","tablet","oral"],["500","500 mg","tablet","oral"]]],
+ ["nitrofurantoina","Nitrofurantoína",[["100","100 mg","capsule","oral"]]],
+ ["fosfomicina-trometamol","Fosfomicina trometamol",[["3g","3 g de fosfomicina","sachet","oral"]]],
+ ["aciclovir","Aciclovir",[["200","200 mg","tablet","oral"],["400","400 mg","tablet","oral"],["800","800 mg","tablet","oral"],["5pct","5 %","cream","topical"]]],
+ ["valaciclovir","Valaciclovir",[["500","500 mg","tablet","oral"],["1000","1 g","tablet","oral"]]],
+ ["terbinafina","Terbinafina",[["250","250 mg","tablet","oral"],["1pct","1 %","cream","topical"]]],
+ ["diclofenaco","Diclofenaco",[["1pct","1 %","gel","topical"]]],
+ ["celecoxib","Celecoxib",[["100","100 mg","capsule","oral"],["200","200 mg","capsule","oral"]]],
+ ["meloxicam","Meloxicam",[["7-5","7,5 mg","tablet","oral"],["15","15 mg","tablet","oral"]]],
+ ["duloxetina","Duloxetina",[["30","30 mg","capsule","oral"],["60","60 mg","capsule","oral"]]],
+ ["gabapentina","Gabapentina",[["100","100 mg","capsule","oral"],["300","300 mg","capsule","oral"]]],
+ ["pregabalina","Pregabalina",[["75","75 mg","capsule","oral"],["150","150 mg","capsule","oral"]]],
+ ["tamsulosina","Tamsulosina",[["0-4-mr","0,4 mg","capsule","oral","extended"]]],
+ ["finasterida","Finasterida",[["1","1 mg","tablet","oral"],["5","5 mg","tablet","oral"]]],
+ ["latanoprost","Latanoprost",[["50","50 microgramos/mL","drops","ophthalmic"]]],
+ ["lactulosa","Lactulosa",[["667","667 mg/mL","syrup","oral"]]],
+ ["hidrocortisona","Hidrocortisona",[["1pct","1 %","cream","topical"]]]
 ];
-const forms: Record<string,string> = {tablet:"Comprimido",capsule:"Cápsula",suspension:"Suspensión oral",syrup:"Jarabe",cream:"Crema",inhaler:"Inhalador"};
+const forms: Record<string,string> = {tablet:"Comprimido",capsule:"Cápsula",suspension:"Suspensión oral",syrup:"Jarabe",cream:"Crema",inhaler:"Inhalador",spray:"Pulverizador",sachet:"Sobre",gel:"Gel",drops:"Gotas"};
 export const pharmaDraftPresentations: readonly PharmaDraftPresentation[] = groups.flatMap(([slug,ingredient,rows])=>rows.map(([key,strength,form,route,release])=>{
   const r = release==="extended" ? "extended" : release==="immediate" ? "immediate" : undefined;
   const suffix = r==="extended" ? " · Liberación prolongada" : r==="immediate" ? " · Liberación inmediata" : "";
   return {id:"HD-PHARMA-"+slug+"-"+key,ingredient,strength,form,route,release:r,label:ingredient+" "+strength+" · "+forms[form]+suffix};
 }));
-const norm=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const norm=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/(\d)\s*(mg|mcg|ug|µg|μg|g|ml)\b/g,"$1 $2").replace(/(?:mcg|[µμu]g)\b/g,"microgramos").replace(/(\d)[.,](\d)/g,"$1,$2").replace(/\b(?:xr|er|lp|mr)\b/g,"liberacion prolongada").replace(/\bir\b/g,"liberacion inmediata").replace(/\s+/g," ").trim();
 export function searchPharmaDrafts(q:string): PharmaDraftPresentation[] {
   const t=norm(q.slice(0,128)); if(t.length<2) return [];
-  return pharmaDraftPresentations.filter(p=>t.split(/\s+/).every(token=>norm(p.label+" "+p.id).includes(token))).slice(0,25);
+  return pharmaDraftPresentations.filter(p=>t.split(/\s+/).every(token=>norm(p.label+" "+p.id+" "+p.route).includes(token))).slice(0,25);
 }
