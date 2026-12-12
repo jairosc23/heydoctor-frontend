@@ -1,4 +1,5 @@
 "use client";
+import { HeyDoctorCatalogSearch } from "@/components/clinical/HeyDoctorCatalogSearch";
 import { useEffect, useRef, useState } from "react";
 import { heydoctorApi, getApiErrorMessage } from "@/lib/heydoctor-api";
 import { confirmEmitClassForPersist } from "@/lib/hab-authority/api";
@@ -66,6 +67,8 @@ export function ImagingOrdersPanel({ consultationId }: { consultationId: string 
     {!available && <button type="button" disabled={busy} onClick={()=>setRevision(n=>n+1)} className="text-sm font-medium text-primary">Actualizar disponibilidad</button>}
     {available && <>
       <p className="text-xs text-slate-500">Indicación manual por el médico. El catálogo nacional aún no está habilitado.</p>
+      <HeyDoctorCatalogSearch domain="imaging" disabled={busy || Boolean(study.trim())} onSelect={item=>{if(!study.trim()) { setStudy(item.label); setReferenceDraft(null); }}} />
+      <p className="text-xs text-slate-500">Complete región, lateralidad y detalles del estudio cuando correspondan; el catálogo propio no determina el protocolo ni el contraste.</p>
       <InternationalReferenceSearch domain="imaging" onReviewDraft={item=>setReferenceDraft({label:item.translatedDisplay||item.displayEn,code:item.code})} />
       {referenceDraft && <div className="rounded border border-amber-300 p-2 text-xs"><p>Referencia LOINC {referenceDraft.code} · {referenceDraft.label}</p><p>Revise el estudio y registre una indicación médica independiente; esta referencia no acredita una prestación local.</p><button type="button" disabled={busy || Boolean(study.trim()) || referenceDraft.label.length > 256} className="mr-3 underline" onClick={() => {
         setStudy(referenceDraft.label);
