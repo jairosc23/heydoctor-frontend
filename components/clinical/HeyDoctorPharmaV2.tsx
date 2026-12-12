@@ -1,0 +1,39 @@
+"use client";
+import { useState } from "react";
+import { searchPharmaDrafts, type PharmaDraftPresentation } from "@/lib/heydoctor-pharma-v2";
+import { HeyDoctorCatalogSearch } from "./HeyDoctorCatalogSearch";
+
+// Individual official records consulted; not a current authorization or availability assertion.
+const references = [
+ {brand:"Glucophage 500",ingredient:"Metformina clorhidrato",strength:"500 mg",form:"Comprimido recubierto",registration:"F-23968/23"},
+ {brand:"Glucophage XR 500",ingredient:"Metformina",strength:"500 mg",form:"Comprimido de liberación prolongada",registration:"F-18346/20"},
+ {brand:"Glucophage XR 750",ingredient:"Metformina",strength:"750 mg",form:"Comprimido de liberación prolongada",registration:"F-18347/20"},
+ {brand:"Eutirox",ingredient:"Levotiroxina sódica",strength:"50 microgramos",form:"Comprimido",registration:"F-20860/24"},
+ {brand:"Cozaar",ingredient:"Losartán potásico",strength:"50 mg",form:"Comprimido recubierto",registration:"F-21038/24"},
+];
+const norm=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+export function HeyDoctorPharmaV2({disabled,onSelect}:{disabled:boolean;onSelect:(p:{label:string;strength?:string;form?:string;route?:string})=>void}){
+ const [q,setQ]=useState("");
+ const [selected,setSelected]=useState<PharmaDraftPresentation|null>(null);
+ const [country,setCountry]=useState("");
+ const term=norm(q);
+ const brands=country==="CL" && term.length>=2 ? references.filter(r=>term.split(/\s+/).every(t=>norm([r.brand,r.ingredient,r.strength,r.form].join(" ")).includes(t))) : [];
+ const hits=searchPharmaDrafts(q);
+ return <section className="mb-3 space-y-2 rounded-md border border-slate-200 p-3" aria-label="HeyDoctor Pharma V2">
+  <h4 className="text-sm font-semibold">HeyDoctor Pharma · Presentaciones</h4>
+  <p className="text-xs text-slate-600">Formulaciones genéricas de referencia para revisión médica. No acreditan comercialización ni autorización local. La posología se completa por separado.</p>
+  <label className="block text-xs">País de consulta de marcas (no modifica la jurisdicción asistencial)
+   <select className="block w-full rounded border p-1.5" value={country} disabled={disabled} onChange={e=>{setCountry(e.target.value);setSelected(null);}}>
+    <option value="">Seleccionar país de referencia</option><option value="CL">Chile</option><option value="CO">Colombia</option><option value="BR">Brasil</option><option value="US">Estados Unidos</option><option value="ES">España</option>
+   </select>
+  </label>
+  <input type="search" maxLength={128} aria-label="Buscar presentación o marca" placeholder="Principio activo, concentración o marca…" value={q} disabled={disabled} onChange={e=>{setQ(e.target.value);setSelected(null);}} className="w-full rounded border px-2 py-1.5 text-sm"/>
+  {!selected && hits.length>0 && <ul className="max-h-52 overflow-y-auto">{hits.map(p=><li key={p.id}><button type="button" disabled={disabled} onClick={()=>setSelected(p)} className="w-full rounded p-2 text-left text-sm hover:bg-slate-50">{p.label}</button></li>)}</ul>}
+  {selected && <div className="rounded border p-2 text-sm"><p>{selected.label}</p><p className="text-xs">Confirme la formulación real y la vía antes de emitir. No se asigna dosis terapéutica.</p>
+   <button type="button" disabled={disabled} className="mr-3 underline" onClick={()=>{onSelect({label:selected.ingredient+(selected.release==="extended"?" (liberación prolongada)":selected.release==="immediate"?" (liberación inmediata)":""),strength:selected.strength,form:selected.form,route:selected.route});setSelected(null);setQ("");}}>Incorporar al borrador manual</button>
+   <button type="button" onClick={()=>setSelected(null)} className="underline">Cancelar</button></div>}
+  {brands.length>0 && <div className="space-y-2"><h5 className="text-xs font-semibold">Referencias comerciales ISP · Chile</h5><p className="text-xs">Consulte vigencia, restricciones y formulación en la ficha oficial. No seleccionables.</p>{brands.map(b=><div key={b.registration} className="rounded border p-2 text-xs"><p className="font-medium">{b.brand} · {b.strength}</p><p>{b.ingredient} · {b.form}</p><a href={"https://registrosanitario.ispch.gob.cl/Ficha.aspx?RegistroISP="+encodeURIComponent(b.registration)} target="_blank" rel="noopener noreferrer" className="underline">Consultar ISP {b.registration}</a></div>)}</div>}
+  {term.length>=2 && !hits.length && !brands.length && <p className="text-xs text-slate-500">Sin coincidencias de presentación. Las marcas solo están disponibles como referencias iniciales de Chile.</p>}
+  <details><summary className="cursor-pointer text-xs font-medium">Buscar solo principio activo</summary><HeyDoctorCatalogSearch domain="medication" disabled={disabled} onSelect={p=>onSelect({label:p.label})}/></details>
+ </section>;
+}
