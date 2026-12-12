@@ -5,8 +5,8 @@ import {searchNativeCatalog} from "./heydoctor-native-catalog";
 import {reviewedDrafts} from "./heydoctor-reviewed-catalog";
 
 test("native formulations preserve unique identifiers and complete fields",()=>{
- assert.equal(pharmaDraftPresentations.length,139);
- assert.equal(new Set(pharmaDraftPresentations.map(p=>p.id)).size,139);
+ assert.equal(pharmaDraftPresentations.length,183);
+ assert.equal(new Set(pharmaDraftPresentations.map(p=>p.id)).size,183);
  for(const p of pharmaDraftPresentations){
   assert.ok(p.ingredient && p.strength && p.form && p.route);
   assert.ok(!p.label.includes("undefined"));
@@ -39,3 +39,5 @@ test("all available reviewed draft rows remain nonverified and expire",()=>{
   assert.equal(reviewedDrafts(d,new Date("9999-12-31T23:59:59Z")).length,0);
  }
 });
+
+test("numeric strength does not match longer numeric substrings",()=>{assert.ok(searchPharmaDrafts("metformina 50 mg").length===0);assert.ok(searchPharmaDrafts("metformina 500 mg").every(p=>p.strength==="500 mg"));});
