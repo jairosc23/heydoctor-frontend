@@ -1,5 +1,7 @@
 "use client";
 
+import { HeyDoctorCatalogSearch } from "@/components/clinical/HeyDoctorCatalogSearch";
+
 import React, { useEffect, useRef, useState } from "react";
 import {
   fetchLabOrdersByPatient,
@@ -204,6 +206,7 @@ export function LabOrdersPanel({
       <h3 className="font-medium text-gray-700 mb-3 flex items-center gap-2">
         <span>🧪</span> Órdenes de laboratorio
       </h3>
+      <HeyDoctorCatalogSearch domain="laboratory" disabled={creating || loading} onSelect={item=>{addSuggested(item.label); document.getElementById("lab-order-form")?.scrollIntoView({block:"start"});}} />
       <InternationalReferenceSearch domain="laboratory" onReviewDraft={item => setReferenceDraft({label:item.translatedDisplay || item.displayEn,code:item.code})} />
       {referenceDraft && <section className="mb-3 rounded border border-amber-300 p-3 text-sm" aria-label="Revisión de referencia de laboratorio">
         <p>Referencia LOINC {referenceDraft.code}. No constituye una prestación local validada. Revise el nombre antes de incorporarlo al borrador.</p>
