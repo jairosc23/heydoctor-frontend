@@ -5,8 +5,8 @@ import {searchNativeCatalog} from "./heydoctor-native-catalog";
 import {reviewedDrafts} from "./heydoctor-reviewed-catalog";
 
 test("native formulations preserve unique identifiers and complete fields",()=>{
- assert.equal(pharmaDraftPresentations.length,183);
- assert.equal(new Set(pharmaDraftPresentations.map(p=>p.id)).size,183);
+ assert.equal(pharmaDraftPresentations.length,371);
+ assert.equal(new Set(pharmaDraftPresentations.map(p=>p.id)).size,371);
  for(const p of pharmaDraftPresentations){
   assert.ok(p.ingredient && p.strength && p.form && p.route);
   assert.ok(!p.label.includes("undefined"));
@@ -41,3 +41,10 @@ test("all available reviewed draft rows remain nonverified and expire",()=>{
 });
 
 test("numeric strength does not match longer numeric substrings",()=>{assert.ok(searchPharmaDrafts("metformina 50 mg").length===0);assert.ok(searchPharmaDrafts("metformina 500 mg").every(p=>p.strength==="500 mg"));});
+
+test("bulk native draft formulations remain searchable without implying market approval",()=>{
+ assert.ok(searchPharmaDrafts("ambroxol 15 mg").some(p=>p.strength==="15 mg/5 mL" && p.route==="oral"));
+ assert.ok(searchPharmaDrafts("ketoconazol 2 %").some(p=>p.form==="cream" && p.route==="topical"));
+ assert.ok(searchPharmaDrafts("irbesartan 150 mg").some(p=>p.strength==="150 mg"));
+ assert.ok(searchNativeCatalog("medication","ambroxol").length>0);
+});
