@@ -78,7 +78,32 @@ const groups: readonly (readonly [string,string,readonly Row[]])[] = [
  ["finasterida","Finasterida",[["1","1 mg","tablet","oral"],["5","5 mg","tablet","oral"]]],
  ["latanoprost","Latanoprost",[["50","50 microgramos/mL","drops","ophthalmic"]]],
  ["lactulosa","Lactulosa",[["667","667 mg/mL","syrup","oral"]]],
- ["hidrocortisona","Hidrocortisona",[["1pct","1 %","cream","topical"]]]
+ ["hidrocortisona","Hidrocortisona",[["1pct","1 %","cream","topical"]]],
+ ["allopurinol","Alopurinol",[["100","100 mg","tablet","oral"],["300","300 mg","tablet","oral"]]],
+ ["olmesartan","Olmesartán",[["20","20 mg","tablet","oral"],["40","40 mg","tablet","oral"]]],
+ ["nebivolol","Nebivolol",[["5","5 mg","tablet","oral"]]],
+ ["indapamida","Indapamida",[["2-5","2,5 mg","tablet","oral"]]],
+ ["eplerenona","Eplerenona",[["25","25 mg","tablet","oral"],["50","50 mg","tablet","oral"]]],
+ ["ivabradina","Ivabradina",[["5","5 mg","tablet","oral"],["7-5","7,5 mg","tablet","oral"]]],
+ ["clopidogrel","Clopidogrel",[["75","75 mg","tablet","oral"]]],
+ ["ticagrelor","Ticagrelor",[["60","60 mg","tablet","oral"],["90","90 mg","tablet","oral"]]],
+ ["vildagliptina","Vildagliptina",[["50","50 mg","tablet","oral"]]],
+ ["pioglitazona","Pioglitazona",[["15","15 mg","tablet","oral"],["30","30 mg","tablet","oral"]]],
+ ["alendronato","Alendronato",[["70","70 mg","tablet","oral"]]],
+ ["memantina","Memantina",[["10","10 mg","tablet","oral"],["20","20 mg","tablet","oral"]]],
+ ["donepezilo","Donepezilo",[["5","5 mg","tablet","oral"],["10","10 mg","tablet","oral"]]],
+ ["lamotrigina","Lamotrigina",[["25","25 mg","tablet","oral"],["50","50 mg","tablet","oral"],["100","100 mg","tablet","oral"]]],
+ ["levetiracetam","Levetiracetam",[["250","250 mg","tablet","oral"],["500","500 mg","tablet","oral"],["1000","1000 mg","tablet","oral"]]],
+ ["oxcarbazepina","Oxcarbazepina",[["300","300 mg","tablet","oral"],["600","600 mg","tablet","oral"]]],
+ ["topiramato","Topiramato",[["25","25 mg","tablet","oral"],["50","50 mg","tablet","oral"],["100","100 mg","tablet","oral"]]],
+ ["baclofeno","Baclofeno",[["10","10 mg","tablet","oral"]]],
+ ["tizanidina","Tizanidina",[["2","2 mg","tablet","oral"],["4","4 mg","tablet","oral"]]],
+ ["betahistina","Betahistina",[["8","8 mg","tablet","oral"],["16","16 mg","tablet","oral"],["24","24 mg","tablet","oral"]]],
+ ["cetirizina-levocetirizina","Levocetirizina",[["5","5 mg","tablet","oral"]]],
+ ["bilastina","Bilastina",[["20","20 mg","tablet","oral"]]],
+ ["metoclopramida","Metoclopramida",[["10","10 mg","tablet","oral"]]],
+ ["domperidona","Domperidona",[["10","10 mg","tablet","oral"]]],
+ ["solifenacina","Solifenacina",[["5","5 mg","tablet","oral"],["10","10 mg","tablet","oral"]]]
 ];
 const forms: Record<string,string> = {tablet:"Comprimido",capsule:"Cápsula",suspension:"Suspensión oral",syrup:"Jarabe",cream:"Crema",inhaler:"Inhalador",spray:"Pulverizador",sachet:"Sobre",gel:"Gel",drops:"Gotas"};
 export const pharmaDraftPresentations: readonly PharmaDraftPresentation[] = groups.flatMap(([slug,ingredient,rows])=>rows.map(([key,strength,form,route,release])=>{
@@ -91,5 +116,5 @@ export function searchPharmaDrafts(q:string): PharmaDraftPresentation[] {
   const t=norm(q.slice(0,128)); if(t.length<2) return [];
   const ids=new Set(pharmaDraftPresentations.map(p=>p.id));
   const extra: PharmaDraftPresentation[]=reviewedDrafts("medication").filter(r=>!ids.has(r.id)).map(r=>({id:r.id,ingredient:r.ingredient!,strength:r.strength!,form:r.form!,route:r.route!,label:r.label,draftLabel:r.label}));
-  return [...pharmaDraftPresentations,...extra].filter(p=>t.split(/\s+/).every(token=>norm(p.label+" "+p.id+" "+p.route).includes(token))).slice(0,25);
+  return [...pharmaDraftPresentations,...extra].filter(p=>t.split(/\s+/).every(token=>/^\d+(?:,\d+)?$/.test(token) ? (norm(p.strength).match(/\d+(?:,\d+)?/g)??[]).includes(token) : norm(p.label+" "+p.route).includes(token))).slice(0,25);
 }
