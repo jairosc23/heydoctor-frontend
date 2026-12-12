@@ -1,10 +1,11 @@
+import { reviewedDrafts } from "./heydoctor-reviewed-catalog";
 /** Independently authored generic formulation examples, not a register of marketed
  * products. No brand or jurisdiction approval is inferred. Physician review required.
  * A presentation is a draft aid only and never a drugPresentationId.
  */
 export type PharmaDraftPresentation = {
   id: string; ingredient: string; strength: string; form: string; route: string;
-  release?: "immediate" | "extended"; label: string;
+  release?: "immediate" | "extended"; label: string; draftLabel?: string;
 };
 type Row = readonly [string,string,string,string,string?];
 const groups: readonly (readonly [string,string,readonly Row[]])[] = [
@@ -88,5 +89,7 @@ export const pharmaDraftPresentations: readonly PharmaDraftPresentation[] = grou
 const norm=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/(\d)\s*(mg|mcg|ug|µg|μg|g|ml)\b/g,"$1 $2").replace(/(?:mcg|[µμu]g)\b/g,"microgramos").replace(/(\d)[.,](\d)/g,"$1,$2").replace(/\b(?:xr|er|lp|mr)\b/g,"liberacion prolongada").replace(/\bir\b/g,"liberacion inmediata").replace(/\s+/g," ").trim();
 export function searchPharmaDrafts(q:string): PharmaDraftPresentation[] {
   const t=norm(q.slice(0,128)); if(t.length<2) return [];
-  return pharmaDraftPresentations.filter(p=>t.split(/\s+/).every(token=>norm(p.label+" "+p.id+" "+p.route).includes(token))).slice(0,25);
+  const ids=new Set(pharmaDraftPresentations.map(p=>p.id));
+  const extra: PharmaDraftPresentation[]=reviewedDrafts("medication").filter(r=>!ids.has(r.id)).map(r=>({id:r.id,ingredient:r.ingredient!,strength:r.strength!,form:r.form!,route:r.route!,label:r.label,draftLabel:r.label}));
+  return [...pharmaDraftPresentations,...extra].filter(p=>t.split(/\s+/).every(token=>norm(p.label+" "+p.id+" "+p.route).includes(token))).slice(0,25);
 }
