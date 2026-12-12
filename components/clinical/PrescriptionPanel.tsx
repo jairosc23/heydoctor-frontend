@@ -1,6 +1,6 @@
 "use client";
 
-import { HeyDoctorCatalogSearch } from "@/components/clinical/HeyDoctorCatalogSearch";
+import { HeyDoctorPharmaV2 } from "@/components/clinical/HeyDoctorPharmaV2";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -618,11 +618,11 @@ export function PrescriptionPanel({
             </div>
           ) : null}
 
-          {!assistActive && !editingId && <HeyDoctorCatalogSearch domain="medication" disabled={creating || hydrating} onSelect={item=>{
+          {!assistActive && !editingId && <HeyDoctorPharmaV2 disabled={creating || hydrating} onSelect={item=>{
             if (creating || hydrating || assistActive || editingId) return;
             const next=[...draftLines];
             const empty=next.findIndex(line=>!line.displayLabel.trim() && !line.drugPresentationId && !line.source && !line.magistral && !line.dosage.trim() && !line.frequency.trim() && !line.duration.trim() && !line.instructions.trim() && !line.observations.trim() && !line.routeCode && !line.strengthDisplay && !line.dosageForm);
-            const manual:SelectedMedication={...emptySelectedMedication(),source:"MANUAL",displayLabel:item.label};
+            const manual:SelectedMedication={...emptySelectedMedication(),source:"MANUAL",displayLabel:item.label,strengthDisplay:item.strength,dosageForm:item.form,routeCode:item.route};
             if(empty>=0) next[empty]=manual; else next.push(manual);
             handleLinesChange(next);
           }} />}
