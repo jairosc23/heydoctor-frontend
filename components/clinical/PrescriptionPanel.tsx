@@ -1,5 +1,7 @@
 "use client";
 
+import { HeyDoctorCatalogSearch } from "@/components/clinical/HeyDoctorCatalogSearch";
+
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   fetchPrescriptionsByPatient,
@@ -616,6 +618,14 @@ export function PrescriptionPanel({
             </div>
           ) : null}
 
+          {!assistActive && !editingId && <HeyDoctorCatalogSearch domain="medication" disabled={creating || hydrating} onSelect={item=>{
+            if (creating || hydrating || assistActive || editingId) return;
+            const next=[...draftLines];
+            const empty=next.findIndex(line=>!line.displayLabel.trim() && !line.drugPresentationId && !line.source && !line.magistral && !line.dosage.trim() && !line.frequency.trim() && !line.duration.trim() && !line.instructions.trim() && !line.observations.trim() && !line.routeCode && !line.strengthDisplay && !line.dosageForm);
+            const manual:SelectedMedication={...emptySelectedMedication(),source:"MANUAL",displayLabel:item.label};
+            if(empty>=0) next[empty]=manual; else next.push(manual);
+            handleLinesChange(next);
+          }} />}
           {isMedicationOrderBuilderEnabled() ? (
             <MedicationOrderBuilder
               lines={orderLinesFromSelectedMedications(draftLines)}
