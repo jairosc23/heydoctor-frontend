@@ -66,3 +66,20 @@ test("strength-qualified combination searches cannot attribute another ingredien
  assert.equal(searchPharmaDrafts("ambroxol 5 mg").length,0);
  assert.ok(searchPharmaDrafts("ambroxol 15 mg/5 mL").some(p=>p.strength==="15 mg/5 mL"));
 });
+
+test("RC72 ISP-crosschecked outpatient presentations are searchable and remain draft-only",()=>{
+ assert.equal(pharmaDraftPresentations.length,543);
+ assert.equal(new Set(pharmaDraftPresentations.map(p=>p.id)).size,543);
+ const cases=[
+  ["metamizol sodico 500 mg","Metamizol sódico","500 mg","suppository","rectal"],
+  ["apixaban 2,5 mg","Apixabán","2,5 mg","tablet","oral"],
+  ["apixaban 5 mg","Apixabán","5 mg","tablet","oral"],
+  ["acido acetilsalicilico 100 mg","Ácido acetilsalicílico","100 mg","tablet","oral"],
+  ["acido folico 1 mg","Ácido fólico","1 mg","tablet","oral"],
+  ["sulfato ferroso heptahidrato 125 mg/mL","Sulfato ferroso heptahidrato","125 mg/mL","drops","oral"],
+  ["colecalciferol 50.000 UI","Colecalciferol","50.000 UI","sachet","oral"]
+ ];
+ for(const [query,ingredient,strength,form,route] of cases){
+  assert.ok(searchPharmaDrafts(query).some(p=>p.ingredient===ingredient&&p.strength===strength&&p.form===form&&p.route===route),query);
+ }
+});

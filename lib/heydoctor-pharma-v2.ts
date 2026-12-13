@@ -323,6 +323,17 @@ const groups: readonly (readonly [string,string,readonly Row[]])[] = [
  ["rc71-nitrofurantoina","Nitrofurantoína",[["suspension-oral-25-mg-5-ml","25 mg/5 mL","suspension","oral"]]],
  ["rc71-trimetoprima-sulfametoxazol","Trimetoprima / sulfametoxazol",[["tablet-oral-80-mg-400-mg","80 mg / 400 mg","tablet","oral"],["tablet-oral-160-mg-800-mg","160 mg / 800 mg","tablet","oral"]]],
  ["rc71-trimetoprima-sulfametoxazol","Trimetoprima / sulfametoxazol",[["suspension-oral-40-mg-200-mg-por-5-ml","40 mg / 200 mg por 5 mL","suspension","oral"]]]
+  // Cross-checked against public ISP product fichas (form/strength only).
+  // These remain HeyDoctor draft aids: no stock, prescribing, or dispensing status is inferred.
+  // Metamizol suppository: ISP F-2571/24. Apixaban: F-27640/23 (2.5 mg), F-26981/22 (5 mg).
+  // Acetylsalicylic acid: F-26617/22. Folic acid: F-19061/21.
+  // Ferrous sulfate drops: F-13517/24. Colecalciferol sachet: F-24736/24.
+  ["rc72-metamizol-sodico","Metamizol sódico",[["suppository-rectal-500-mg","500 mg","suppository","rectal"]]],
+  ["rc72-apixaban","Apixabán",[["tablet-oral-2-5-mg","2,5 mg","tablet","oral"],["tablet-oral-5-mg","5 mg","tablet","oral"]]],
+  ["rc72-acido-acetilsalicilico","Ácido acetilsalicílico",[["tablet-oral-100-mg","100 mg","tablet","oral"]]],
+  ["rc72-acido-folico","Ácido fólico",[["tablet-oral-1-mg","1 mg","tablet","oral"]]],
+  ["rc72-sulfato-ferroso","Sulfato ferroso heptahidrato",[["drops-oral-125-mg-ml","125 mg/mL","drops","oral"]]],
+  ["rc72-colecalciferol","Colecalciferol",[["sachet-oral-50000-ui","50.000 UI","sachet","oral"]]],
 ];
 const forms: Record<string,string> = {tablet:"Comprimido",capsule:"Cápsula",suspension:"Suspensión oral",syrup:"Jarabe",cream:"Crema",inhaler:"Inhalador",spray:"Pulverizador",sachet:"Sobre",gel:"Gel",drops:"Gotas",shampoo:"Champú",lacquer:"Laca ungueal","vaginal-tablet":"Comprimido vaginal",ointment:"Ungüento",nebulizer:"Solución o suspensión para nebulización",suppository:"Supositorio",enema:"Enema",solution:"Solución"};
 export const pharmaDraftPresentations: readonly PharmaDraftPresentation[] = groups.flatMap(([slug,ingredient,rows])=>rows.map(([key,strength,form,route,release])=>{
