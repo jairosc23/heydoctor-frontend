@@ -31,6 +31,9 @@ export interface MedicationItem {
   source?: "CATALOG" | "MANUAL" | "MAGISTRAL";
   /** Vademécum presentation UUID when selected from catalog/smart-suggestions. */
   drugPresentationId?: string;
+  doseAmount?: string;
+  doseUnit?: string;
+  timing?: string;
   dosage?: string;
   frequency?: string;
   duration?: string;

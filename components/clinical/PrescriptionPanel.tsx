@@ -50,6 +50,7 @@ import {
   type ContinuityHandoffResult,
 } from "@/lib/composer-intake";
 import { PrescriptionComposer } from "./PrescriptionComposer";
+import { posologyError } from "@/lib/medication-domain/physician-dose";
 import { MedicationOrderBuilder } from "@/components/medication-order";
 import {
   isMedicationOrderBuilderEnabled,
@@ -386,6 +387,13 @@ export function PrescriptionPanel({
         return;
       }
 
+      for (const [i, line] of draftLines.entries()) {
+        const invalid = posologyError(line.draftPosology);
+        if (invalid) {
+          setError("Medicamento " + (i + 1) + ". " + invalid);
+          return;
+        }
+      }
       const meds = medicationItemsFromSelectedMedications(draftLines);
       if (meds.length === 0) return;
 
@@ -621,7 +629,7 @@ export function PrescriptionPanel({
           {!assistActive && !editingId && <HeyDoctorPharmaV2 disabled={creating || hydrating} onSelect={item=>{
             if (creating || hydrating || assistActive || editingId) return;
             const next=[...draftLines];
-            const empty=next.findIndex(line=>!line.displayLabel.trim() && !line.drugPresentationId && !line.source && !line.magistral && !line.dosage.trim() && !line.frequency.trim() && !line.duration.trim() && !line.instructions.trim() && !line.observations.trim() && !line.routeCode && !line.strengthDisplay && !line.dosageForm);
+            const empty=next.findIndex(line=>!line.displayLabel.trim() && !line.drugPresentationId && !line.source && !line.magistral && !line.draftPosology?.doseInput && !line.timing && !line.dosage.trim() && !line.frequency.trim() && !line.duration.trim() && !line.instructions.trim() && !line.observations.trim() && !line.routeCode && !line.strengthDisplay && !line.dosageForm);
             const manual:SelectedMedication={...emptySelectedMedication(),source:"MANUAL",displayLabel:item.label,strengthDisplay:item.strength,dosageForm:item.form,routeCode:item.route};
             if(empty>=0) next[empty]=manual; else next.push(manual);
             handleLinesChange(next);

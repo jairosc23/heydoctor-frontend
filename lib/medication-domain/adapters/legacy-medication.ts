@@ -1,3 +1,4 @@
+import { customCode, doseParts, doseText } from "../physician-dose";
 /**
  * Legacy adapter — Medication Domain ↔ SelectedMedication / MedicationItem.
  * Implements ADR-020 P1. Domain remains SSOT; strings are persistence bridge only.
@@ -44,19 +45,14 @@ export function legacyStringsFromPosology(
   const catalog = getCatalog(jurisdictionCode);
   const { locale } = catalog;
 
-  let dosage = "";
-  if (posology.dose) {
-    const unitEntry = findEntry(catalog.doseUnits, posology.dose.unit);
-    const unitLabel = unitEntry
-      ? labelFor(unitEntry, locale)
-      : posology.dose.unit;
-    dosage = `${posology.dose.amount} ${unitLabel}`.trim();
-  }
+  const dosage = doseText(posology, locale);
 
   let frequency = "";
   const freqCode = frequencyCodeFromSpec(posology.frequency);
   const freqEntry = findEntry(catalog.frequencies, freqCode ?? undefined);
-  if (freqEntry) {
+  if (posology.customFrequency && posology.frequency?.kind === "CUSTOM") {
+    frequency = posology.frequency.code;
+  } else if (freqEntry) {
     // Prefer parser-friendly Spanish interval forms when possible.
     if (posology.frequency?.kind === "EVERY_N_HOURS") {
       frequency = `cada ${posology.frequency.hours} horas`;
@@ -69,31 +65,22 @@ export function legacyStringsFromPosology(
     frequency = posology.frequency.code;
   }
 
-  let duration = "";
-  if (posology.duration?.kind === "N_DAYS") {
-    duration = `${posology.duration.days} días`;
-  } else if (posology.duration?.kind === "N_WEEKS") {
-    duration = `${posology.duration.weeks * 7} días`;
-  } else if (posology.duration?.kind === "N_MONTHS") {
-    duration = `${posology.duration.months * 30} días`;
-  } else {
-    const durCode = durationCodeFromSpec(posology.duration);
-    const durEntry = findEntry(catalog.durations, durCode ?? undefined);
-    if (durEntry) duration = labelFor(durEntry, locale);
-    else if (posology.duration?.kind === "CUSTOM") {
-      duration = posology.duration.code;
-    } else if (posology.duration?.kind === "CONTINUOUS") {
-      duration = labelFor(
-        findEntry(catalog.durations, "CONTINUOUS") ?? {
-          code: "CONTINUOUS",
-          labelEs: "Uso continuo",
-          labelEn: "Continuous use",
-        },
-        locale,
-      );
-    }
-  }
-
+  const spec = posology.duration;
+  const dur = findEntry(catalog.durations, durationCodeFromSpec(spec));
+  const duration =
+    spec?.kind === "CUSTOM" && posology.customDuration
+      ? spec.code
+      : dur
+        ? labelFor(dur, locale)
+        : spec?.kind === "CUSTOM"
+          ? spec.code
+          : spec?.kind === "N_DAYS"
+            ? String(spec.days) + (locale === "en" ? " days" : " días")
+            : spec?.kind === "N_WEEKS"
+              ? String(spec.weeks) + (locale === "en" ? " weeks" : " semanas")
+              : spec?.kind === "N_MONTHS"
+                ? String(spec.months) + (locale === "en" ? " months" : " meses")
+                : "";
   return {
     dosage,
     frequency,
@@ -116,9 +103,7 @@ export function posologyFromLegacyStrings(
 
   const dosage = strings.dosage?.trim() ?? "";
   if (dosage) {
-    const m = dosage.match(
-      /^(\d+(?:[.,]\d+)?)\s*(.+)$/i,
-    );
+    const m = dosage.match(/^(\d+(?:[.,]\d+)?)\s*(.+)$/i);
     if (m) {
       const amount = Number(m[1]!.replace(",", "."));
       const unitRaw = m[2]!.trim().toLowerCase();
@@ -130,9 +115,21 @@ export function posologyFromLegacyStrings(
             u.labelEn.toLowerCase() === unitRaw ||
             `${u.labelEs}s`.toLowerCase() === unitRaw ||
             `${u.labelEn}s`.toLowerCase() === unitRaw,
-        ) ?? catalog.doseUnits.find((u) => unitRaw.includes(u.labelEs.toLowerCase()));
-      if (Number.isFinite(amount) && unitEntry) {
+        ) ??
+        catalog.doseUnits.find(
+          (u) =>
+            (
+              ({
+                aplicaciones: "application",
+                pulverizaciones: "spray",
+                viales: "vial",
+                patches: "patch",
+              }) as Record<string, string>
+            )[unitRaw] === u.code,
+        );
+      if (Number.isFinite(amount) && amount > 0 && unitEntry) {
         posology.dose = { amount, unit: unitEntry.code };
+        posology.doseInput = { amount: m[1]!, unit: unitEntry.code };
       } else {
         leftovers.push(`dosage:${dosage}`);
       }
@@ -141,6 +138,7 @@ export function posologyFromLegacyStrings(
     }
   }
 
+  if (dosage && !posology.dose) posology.legacyDose = dosage;
   const frequency = strings.frequency?.trim() ?? "";
   if (frequency) {
     const byLabel = catalog.frequencies.find(
@@ -148,25 +146,22 @@ export function posologyFromLegacyStrings(
         f.labelEs.toLowerCase() === frequency.toLowerCase() ||
         f.labelEn.toLowerCase() === frequency.toLowerCase(),
     );
-    const interval = frequency.match(
-      /(?:cada|c\/|every)\s*(\d+)\s*(?:h(?:oras?)?|hours?)/i,
-    );
-    const times = frequency.match(
-      /^(\d+)\s*veces?(?:\s*(?:al|\/|por)\s*d[ií]a)?$/i,
-    );
+    const interval = frequency.match(/^(?:cada|c\/|every)\s*(\d+)\s*(?:h(?:oras?)?|hours?)$/i);
+    const times = frequency.match(/^(\d+)\s*veces?(?:\s*(?:al|\/|por)\s*d[ií]a)?$/i);
     if (byLabel) {
       posology.frequency = frequencySpecFromCode(byLabel.code);
-    } else if (interval) {
+    } else if (interval && findEntry(catalog.frequencies, "EVERY_" + interval[1] + "_HOURS")) {
       posology.frequency = {
         kind: "EVERY_N_HOURS",
         hours: Number(interval[1]),
       };
-    } else if (times) {
+    } else if (times && /^[1-4]$/.test(times[1])) {
       posology.frequency = {
         kind: "TIMES_PER_DAY",
         times: Number(times[1]),
       };
     } else {
+      posology.customFrequency = true;
       posology.frequency = { kind: "CUSTOM", code: frequency };
     }
   }
@@ -178,14 +173,15 @@ export function posologyFromLegacyStrings(
         d.labelEs.toLowerCase() === duration.toLowerCase() ||
         d.labelEn.toLowerCase() === duration.toLowerCase(),
     );
-    const days = duration.match(/^(\d+)\s*d[ií]as?/i);
+    const days = duration.match(/^(\d+)\s*d[ií]as?$/i);
     if (byLabel) {
       posology.duration = durationSpecFromCode(byLabel.code);
-    } else if (days) {
+    } else if (days && findEntry(catalog.durations, "DAYS_" + days[1])) {
       posology.duration = { kind: "N_DAYS", days: Number(days[1]) };
-    } else if (/continuo/i.test(duration)) {
+    } else if (/^(?:uso )?continuo$|^continuous$/i.test(duration)) {
       posology.duration = { kind: "CONTINUOUS" };
     } else {
+      posology.customDuration = true;
       posology.duration = { kind: "CUSTOM", code: duration };
     }
   }
@@ -238,13 +234,24 @@ export function orderLineFromSelectedMedication(
     },
     jurisdictionCode,
   );
+  if (
+    line.doseAmount &&
+    line.doseUnit &&
+    !posology.dose &&
+    line.dosage === line.doseAmount + " " + line.doseUnit
+  ) {
+    posology.doseInput = { amount: line.doseAmount, unit: customCode, custom: line.doseUnit };
+    posology.dose = { amount: Number(line.doseAmount.replace(",", ".")), unit: line.doseUnit };
+    posology.legacyDose = undefined;
+  }
+  if (line.timing) posology.timingInstructions = [line.timing];
   if (line.routeCode && !posology.route) {
     posology.route = line.routeCode;
   }
   return {
     id,
     product: productFromSelectedMedication(line, jurisdictionCode),
-    posology,
+    posology: line.draftPosology ?? posology,
     patientInstructions: line.instructions || undefined,
     clinicalNotes: line.observations || undefined,
     legacyOverride,
@@ -259,6 +266,9 @@ export function selectedMedicationFromOrderLine(
   const base = emptySelectedMedication();
   return {
     ...base,
+    draftPosology: line.posology,
+    ...doseParts(line.posology, getCatalog(jurisdictionCode).locale),
+    timing: line.posology.timingInstructions[0],
     source: line.product.source,
     drugPresentationId: line.product.drugPresentationId,
     displayLabel: line.product.displayLabel,
@@ -281,14 +291,13 @@ export function medicationItemFromOrderLine(
   jurisdictionCode: JurisdictionCode = "CL",
 ): MedicationItem {
   const strings = legacyStringsFromPosology(line.posology, jurisdictionCode);
-  const source =
-    line.product.source ??
-    (line.product.drugPresentationId ? "CATALOG" : "MANUAL");
+  const source = line.product.source ?? (line.product.drugPresentationId ? "CATALOG" : "MANUAL");
   return {
     name: line.product.displayLabel.trim(),
     source,
-    drugPresentationId:
-      source === "CATALOG" ? line.product.drugPresentationId : undefined,
+    drugPresentationId: source === "CATALOG" ? line.product.drugPresentationId : undefined,
+    ...doseParts(line.posology, getCatalog(jurisdictionCode).locale),
+    ...(line.posology.timingInstructions[0] ? { timing: line.posology.timingInstructions[0] } : {}),
     dosage: strings.dosage || undefined,
     frequency: strings.frequency || undefined,
     duration: strings.duration || undefined,
@@ -297,12 +306,8 @@ export function medicationItemFromOrderLine(
       line.patientInstructions ?? "",
       line.clinicalNotes ?? "",
     ),
-    concentration:
-      source === "MANUAL"
-        ? line.product.strengthDisplay || undefined
-        : undefined,
-    dosageForm:
-      source === "MANUAL" ? line.product.doseForm || undefined : undefined,
+    concentration: source === "MANUAL" ? line.product.strengthDisplay || undefined : undefined,
+    dosageForm: source === "MANUAL" ? line.product.doseForm || undefined : undefined,
     magistral: source === "MAGISTRAL" ? line.product.magistral : undefined,
   };
 }
@@ -312,20 +317,19 @@ export function orderLineFromMedicationItem(
   id: string,
   jurisdictionCode: JurisdictionCode = "CL",
 ): MedicationOrderLine {
-  const { instructions, observations } = splitInstructionsAndObservations(
-    item.instructions ?? "",
-  );
+  const { instructions, observations } = splitInstructionsAndObservations(item.instructions ?? "");
   const selected: SelectedMedication = {
     ...emptySelectedMedication(),
-    source:
-      item.source ??
-      (item.drugPresentationId ? "CATALOG" : "MANUAL"),
+    source: item.source ?? (item.drugPresentationId ? "CATALOG" : "MANUAL"),
     drugPresentationId: item.drugPresentationId,
     displayLabel: item.name ?? "",
     strengthDisplay: item.concentration,
     dosageForm: item.dosageForm,
     routeCode: item.route,
     routeLabel: item.route,
+    doseAmount: item.doseAmount,
+    doseUnit: item.doseUnit,
+    timing: item.timing,
     dosage: item.dosage ?? "",
     frequency: item.frequency ?? "",
     duration: item.duration ?? "",
@@ -341,17 +345,9 @@ export function orderLinesFromSelectedMedications(
   jurisdictionCode: JurisdictionCode = "CL",
 ): MedicationOrderLine[] {
   if (!lines.length) {
-    return [
-      orderLineFromSelectedMedication(
-        emptySelectedMedication(),
-        "line-0",
-        jurisdictionCode,
-      ),
-    ];
+    return [orderLineFromSelectedMedication(emptySelectedMedication(), "line-0", jurisdictionCode)];
   }
-  return lines.map((line, i) =>
-    orderLineFromSelectedMedication(line, `line-${i}`, jurisdictionCode),
-  );
+  return lines.map((line, i) => orderLineFromSelectedMedication(line, `line-${i}`, jurisdictionCode));
 }
 
 export function selectedMedicationsFromOrderLines(
@@ -359,9 +355,7 @@ export function selectedMedicationsFromOrderLines(
   jurisdictionCode: JurisdictionCode = "CL",
 ): SelectedMedication[] {
   if (!lines.length) return [emptySelectedMedication()];
-  return lines.map((line) =>
-    selectedMedicationFromOrderLine(line, jurisdictionCode),
-  );
+  return lines.map((line) => selectedMedicationFromOrderLine(line, jurisdictionCode));
 }
 
 export { OBS_PREFIX };

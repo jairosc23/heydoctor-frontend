@@ -99,6 +99,11 @@ export type DurationSpec =
   | { kind: "CUSTOM"; code: string };
 
 export type StructuredPosology = {
+  /** Keep transient decimal separators and custom text until the physician finishes. */
+  doseInput?: import("./physician-dose").DoseInput;
+  legacyDose?: string;
+  customFrequency?: boolean;
+  customDuration?: boolean;
   dose: DoseAmount | null;
   frequency: FrequencySpec | null;
   duration: DurationSpec | null;

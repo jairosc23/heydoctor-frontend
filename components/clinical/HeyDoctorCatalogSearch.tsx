@@ -20,7 +20,11 @@ export function HeyDoctorCatalogSearch({domain,onSelect,disabled=false}:{
     {domain!=="medication"&&<NationalPrivateReference domain={domain} disabled={disabled}/>}
     <input type="search" aria-label={"Buscar en "+headings[domain]} disabled={disabled} value={query} maxLength={128} onChange={e=>{setQuery(e.target.value);setSelected(null);}} placeholder="Buscar por nombre clínico…" className="w-full rounded border border-gray-300 px-2 py-1.5 text-sm"/>
     {query.trim().length>=2 && !hits.length && <p className="text-xs text-slate-500">Sin coincidencias. Puede utilizar la entrada manual existente.</p>}
-    {hits.length>0 && !selected && <ul className="max-h-48 space-y-1 overflow-y-auto">{hits.map(item=><li key={item.id}><button type="button" disabled={disabled} onClick={()=>setSelected(item)} className="w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50 disabled:opacity-50">{item.label}</button></li>)}</ul>}
+    {hits.length>0 && !selected && <ul className="max-h-48 space-y-1 overflow-y-auto">{hits.map(item=><li key={item.id}><button type="button" disabled={disabled} onClick={()=>{
+      if(domain !== "imaging"){setSelected(item);return;}
+      onSelect(item);
+      setQuery("");
+    }} className="w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50 disabled:opacity-50">{item.label}</button></li>)}</ul>}
     {selected && <div className="space-y-2 rounded border border-slate-200 p-2 text-xs">
       <p className="font-medium">{selected.label}</p>
       <p>Referencia interna: {selected.id}. Se añadirá texto editable, sin código externo ni emisión automática.</p>

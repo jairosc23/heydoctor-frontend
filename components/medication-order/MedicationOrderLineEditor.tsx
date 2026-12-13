@@ -9,6 +9,9 @@ import { PosologyFields } from "./PosologyFields";
 import { PosologyPreview } from "./PosologyPreview";
 import {
   calculateFromOrderLine,
+  emptyPosology,
+  getCatalog,
+  labelFor,
   orderLineFromSelectedMedication,
   type JurisdictionCode,
   type MagistralFormula,
@@ -79,22 +82,13 @@ export function MedicationOrderLineEditor({
   const badge = sourceBadge(source, hasCatalog);
   const calculation = calculateFromOrderLine(line, jurisdictionCode);
   const formula = line.product.magistral;
+  const catalog = getCatalog(jurisdictionCode);
+  const presentation = catalog.doseForms.find((f) => f.code === line.product.doseForm);
 
   const applySelected = (selected: ReturnType<typeof emptySelectedMedication>) => {
-    const next = orderLineFromSelectedMedication(
-      selected,
-      line.id,
-      jurisdictionCode,
-    );
-    onChange({
-      ...next,
-      posology: {
-        ...line.posology,
-        route: next.posology.route ?? line.posology.route,
-      },
-      patientInstructions: line.patientInstructions,
-      clinicalNotes: line.clinicalNotes,
-    });
+    const next = orderLineFromSelectedMedication(selected, line.id, jurisdictionCode);
+    // A new product must not inherit a previous product's dose.
+    onChange(next);
   };
 
   return (
@@ -141,28 +135,30 @@ export function MedicationOrderLineEditor({
             const keepCatalog =
               Boolean(line.product.drugPresentationId) &&
               catalogBindingSurvivesLabelEdit(line.product.displayLabel, name);
+            const reset = !keepCatalog && (hasCatalog || !name.trim());
             onChange({
               ...line,
+              ...(reset
+                ? {
+                    posology: emptyPosology(),
+                    patientInstructions: undefined,
+                    clinicalNotes: undefined,
+                  }
+                : {}),
               product: keepCatalog
                 ? { ...line.product, displayLabel: name }
                 : {
                     ...line.product,
                     displayLabel: name,
-                    source:
-                      source === "MANUAL" || source === "MAGISTRAL"
-                        ? source
-                        : undefined,
+                    source: source === "MANUAL" || source === "MAGISTRAL" ? source : undefined,
                     drugPresentationId: undefined,
+                    routeCode: reset ? undefined : line.product.routeCode,
                     innName: undefined,
                     strengthDisplay:
-                      source === "MANUAL"
-                        ? line.product.strengthDisplay
-                        : undefined,
-                    doseForm:
-                      source === "MANUAL" ? line.product.doseForm : undefined,
+                      source === "MANUAL" && !reset ? line.product.strengthDisplay : undefined,
+                    doseForm: source === "MANUAL" && !reset ? line.product.doseForm : undefined,
                     jurisdictionCode,
-                    magistral:
-                      source === "MAGISTRAL" ? line.product.magistral : undefined,
+                    magistral: source === "MAGISTRAL" ? line.product.magistral : undefined,
                   },
             });
           }}
@@ -173,26 +169,19 @@ export function MedicationOrderLineEditor({
             );
             applySelected(selected);
           }}
-          onCreateManual={(query) =>
-            applySelected(manualMedicationFromQuery(query))
-          }
-          onCreateMagistral={(query) =>
-            applySelected(magistralMedicationFromQuery(query))
-          }
+          onCreateManual={(query) => applySelected(manualMedicationFromQuery(query))}
+          onCreateMagistral={(query) => applySelected(magistralMedicationFromQuery(query))}
           inputClassName="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm shadow-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
         />
-        {(line.product.innName || line.product.strengthDisplay) &&
-        source !== "MANUAL" ? (
+        {(line.product.innName || line.product.strengthDisplay) && source !== "MANUAL" ? (
           <p className="mt-2 text-xs text-slate-600">
-            {[line.product.innName, line.product.strengthDisplay]
-              .filter(Boolean)
-              .join(" · ")}
+            {[line.product.innName, line.product.strengthDisplay].filter(Boolean).join(" · ")}
           </p>
         ) : null}
       </div>
 
       {source === "MANUAL" ? (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
               Concentración
@@ -214,50 +203,18 @@ export function MedicationOrderLineEditor({
               className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm shadow-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
             />
           </label>
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-              Forma farmacéutica
-            </span>
+          <label className="block text-xs font-medium">
+            Presentación farmacéutica
             <input
               type="text"
               disabled={disabled}
-              value={line.product.doseForm ?? ""}
-              onChange={(e) =>
-                onChange({
-                  ...line,
-                  product: {
-                    ...line.product,
-                    doseForm: e.target.value || undefined,
-                  },
-                })
+              className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+              value={
+                presentation ? labelFor(presentation, catalog.locale) : (line.product.doseForm ?? "")
               }
-              placeholder="Opcional"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm shadow-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-              Vía
-            </span>
-            <input
-              type="text"
-              disabled={disabled}
-              value={line.posology.route ?? line.product.routeCode ?? ""}
               onChange={(e) =>
-                onChange({
-                  ...line,
-                  product: {
-                    ...line.product,
-                    routeCode: e.target.value || undefined,
-                  },
-                  posology: {
-                    ...line.posology,
-                    route: e.target.value || null,
-                  },
-                })
+                onChange({ ...line, product: { ...line.product, doseForm: e.target.value } })
               }
-              placeholder="Opcional"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm shadow-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
             />
           </label>
         </div>
@@ -279,16 +236,25 @@ export function MedicationOrderLineEditor({
       <PosologyFields
         value={line.posology}
         doseFormCode={line.product.doseForm ?? null}
-        onDoseFormChange={(code) =>
-          onChange({
-            ...line,
-            product: { ...line.product, doseForm: code ?? undefined },
-          })
+        onDoseFormChange={
+          source === "MANUAL" || hasCatalog
+            ? undefined
+            : (code) =>
+                onChange({
+                  ...line,
+                  product: { ...line.product, doseForm: code ?? undefined },
+                })
         }
         jurisdictionCode={jurisdictionCode}
         disabled={disabled}
         idPrefix={`order-line-${index}`}
-        onChange={(posology) => onChange({ ...line, posology })}
+        onChange={(posology) =>
+          onChange({
+            ...line,
+            posology,
+            product: { ...line.product, routeCode: posology.route ?? undefined },
+          })
+        }
       />
 
       <PosologyPreview
@@ -362,10 +328,7 @@ function MagistralEditor({
 }) {
   const field =
     "w-full rounded-lg border border-slate-200 px-3 py-2 text-sm shadow-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20";
-  const updateComponent = (
-    index: number,
-    patch: Partial<MagistralFormula["components"][number]>,
-  ) => {
+  const updateComponent = (index: number, patch: Partial<MagistralFormula["components"][number]>) => {
     onChange({
       ...formula,
       components: formula.components.map((component, i) =>
@@ -390,9 +353,7 @@ function MagistralEditor({
             value={component.ingredient}
             placeholder="Ingrediente"
             className={field}
-            onChange={(e) =>
-              updateComponent(index, { ingredient: e.target.value })
-            }
+            onChange={(e) => updateComponent(index, { ingredient: e.target.value })}
           />
           <input
             type="text"
@@ -400,9 +361,7 @@ function MagistralEditor({
             value={component.concentration}
             placeholder="Concentración"
             className={field}
-            onChange={(e) =>
-              updateComponent(index, { concentration: e.target.value })
-            }
+            onChange={(e) => updateComponent(index, { concentration: e.target.value })}
           />
           <input
             type="text"
@@ -419,9 +378,7 @@ function MagistralEditor({
               value={component.quantity ?? ""}
               placeholder="Cantidad"
               className={field}
-              onChange={(e) =>
-                updateComponent(index, { quantity: e.target.value })
-              }
+              onChange={(e) => updateComponent(index, { quantity: e.target.value })}
             />
             {formula.components.length > 1 ? (
               <button
@@ -448,10 +405,7 @@ function MagistralEditor({
         onClick={() =>
           onChange({
             ...formula,
-            components: [
-              ...formula.components,
-              { ingredient: "", concentration: "", unit: "" },
-            ],
+            components: [...formula.components, { ingredient: "", concentration: "", unit: "" }],
           })
         }
       >
@@ -468,9 +422,7 @@ function MagistralEditor({
             value={formula.vehicle ?? ""}
             placeholder="Opcional"
             className={field}
-            onChange={(e) =>
-              onChange({ ...formula, vehicle: e.target.value || undefined })
-            }
+            onChange={(e) => onChange({ ...formula, vehicle: e.target.value || undefined })}
           />
         </label>
         <label className="block">

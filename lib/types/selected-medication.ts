@@ -21,6 +21,10 @@ export type MagistralFormula = {
 };
 
 export type SelectedMedication = {
+  draftPosology?: import("../medication-domain/types").StructuredPosology;
+  doseAmount?: string;
+  doseUnit?: string;
+  timing?: string;
   /** Persistent catalog identity when chosen from smart-suggestions / presentations. */
   drugPresentationId?: string;
   /** CATALOG keeps vademecum identity. MANUAL/MAGISTRAL are explicit physician routes. */

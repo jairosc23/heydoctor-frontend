@@ -1,3 +1,4 @@
+import { doseText as formatPhysicianDose } from "../physician-dose";
 /**
  * PosologyRenderer — sole producer of clinical display blocks (ADR-020).
  * Never concatenates dosage + frequency with commas as SSOT.
@@ -26,27 +27,6 @@ export type RenderPosologyInput = {
   clinicalNotes?: string;
   jurisdictionCode?: JurisdictionCode;
 };
-
-function formatDose(
-  posology: StructuredPosology,
-  locale: CatalogLocale,
-  units: ReturnType<typeof getCatalog>["doseUnits"],
-): string | null {
-  const dose = posology.dose;
-  if (!dose) return null;
-  const unitEntry = findEntry(units, dose.unit);
-  const unitLabel = unitEntry ? labelFor(unitEntry, locale) : dose.unit;
-  const amount =
-    dose.amount % 1 === 0 ? String(dose.amount) : String(dose.amount);
-  // Pluralization light-touch for es tablet/capsule
-  if (locale === "es" && dose.amount !== 1 && unitLabel.endsWith("o")) {
-    return `${amount} ${unitLabel}s`;
-  }
-  if (locale === "en" && dose.amount !== 1 && !unitLabel.endsWith("s")) {
-    return `${amount} ${unitLabel}s`;
-  }
-  return `${amount} ${unitLabel}`;
-}
 
 export function renderPosologyBlocks(
   input: RenderPosologyInput,
@@ -87,14 +67,14 @@ export function renderPosologyBlocks(
     });
   }
 
-  const doseText = formatDose(input.posology, locale, catalog.doseUnits);
+  const doseText = formatPhysicianDose(input.posology, locale);
   if (doseText) {
     blocks.push({ key: "dose", label: doseLabel, value: doseText });
   }
 
   const freqCode = frequencyCodeFromSpec(input.posology.frequency);
   const freqEntry = findEntry(catalog.frequencies, freqCode ?? undefined);
-  if (freqEntry) {
+  if (freqEntry && !input.posology.customFrequency) {
     blocks.push({
       key: "frequency",
       label: freqLabel,
@@ -110,7 +90,7 @@ export function renderPosologyBlocks(
 
   const durCode = durationCodeFromSpec(input.posology.duration);
   const durEntry = findEntry(catalog.durations, durCode ?? undefined);
-  if (durEntry) {
+  if (durEntry && !input.posology.customDuration) {
     blocks.push({
       key: "duration",
       label: durLabel,

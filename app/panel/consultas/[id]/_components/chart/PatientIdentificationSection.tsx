@@ -99,13 +99,15 @@ export function PatientIdentificationSection({
               value={patient.mobilePhone || patient.phone || "—"}
             />
             <ProfileField label="Correo" value={patient.email ?? "—"} />
-            <ProfileField label="Dirección" value={formatAddress(patient)} />
+            <ProfileField label="Dirección" value={patient.addressLine1?.trim() ? formatAddress(patient) : "Sin dirección registrada"} />
             <ProfileField label="Previsión / seguro" value={formatInsurance(patient)} />
             <ProfileField
               label="Contacto de emergencia"
               value={formatEmergency(patient)}
             />
           </ProfileFieldGrid>
+          {patientId && !patient.addressLine1?.trim() && <a className="mt-2 inline-block text-xs font-medium text-teal-800 underline" target="_blank" rel="noopener noreferrer"
+            href={`/panel/pacientes/${encodeURIComponent(patientId)}`}>Completar dirección en la ficha antes de emitir</a>}
         </>
       )}
       {patientId && onOpenFullRecord ? (

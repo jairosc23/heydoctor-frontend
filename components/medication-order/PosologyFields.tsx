@@ -1,10 +1,11 @@
 "use client";
 
-/**
- * Structured posology fields — enterprise comboboxes (ADR-020).
- * No free-text when a catalog exists.
- */
-
+import {
+  customCode,
+  doseChange,
+  draftDose,
+  posologyError,
+} from "@/lib/medication-domain/physician-dose";
 import { CatalogCombobox } from "./CatalogCombobox";
 import {
   durationCodeFromSpec,
@@ -41,18 +42,17 @@ export function PosologyFields({
   const { locale } = catalog;
   const freqCode = frequencyCodeFromSpec(value.frequency) ?? "";
   const durCode = durationCodeFromSpec(value.duration) ?? "";
-  const dosePreset =
-    value.dose != null ? `${value.dose.amount}|${value.dose.unit}` : "";
-
-  const doseEntries = catalog.doseAmountPresets.map((p) => {
-    const unitEntry = catalog.doseUnits.find((u) => u.code === p.unit);
-    const unitLabel = unitEntry ? labelFor(unitEntry, locale) : p.unit;
-    return {
-      code: `${p.amount}|${p.unit}`,
-      labelEs: `${p.amount} ${unitLabel}`,
-      labelEn: `${p.amount} ${unitLabel}`,
-    };
-  });
+  const input = draftDose(value);
+  const customFrequency =
+    value.customFrequency ||
+    (value.frequency?.kind === "CUSTOM" && !catalog.frequencies.some((e) => e.code === freqCode));
+  const customDuration =
+    value.customDuration ||
+    (value.duration?.kind === "CUSTOM" && !catalog.durations.some((e) => e.code === durCode));
+  const manual = { code: customCode, labelEs: "Personalizada", labelEn: "Custom" };
+  const field =
+    "mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20";
+  const error = posologyError(value);
 
   return (
     <div
@@ -77,56 +77,76 @@ export function PosologyFields({
         </div>
       ) : null}
 
-      <CatalogCombobox
-        id={`${idPrefix}-dose`}
-        data-testid="posology-dose"
-        label="Dosis"
-        entries={doseEntries}
-        valueCode={dosePreset || null}
-        onChangeCode={(code) => {
-          if (!code) {
-            onChange({ ...value, dose: null });
-            return;
+      <label className="text-xs font-semibold">
+        Cantidad por dosis
+        <input
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          data-testid="posology-dose"
+          className={field}
+          disabled={disabled}
+          maxLength={24}
+          value={input.amount}
+          onChange={(e) => onChange(doseChange(value, { ...input, amount: e.target.value }))}
+        />
+      </label>
+      <label className="text-xs font-semibold">
+        Unidad de dosis
+        <select
+          data-testid="posology-dose-unit"
+          className={field}
+          value={input.unit}
+          disabled={disabled}
+          onChange={(e) =>
+            onChange(doseChange(value, { amount: input.amount, unit: e.target.value }))
           }
-          const [amountStr, unit] = code.split("|");
-          onChange({
-            ...value,
-            dose: { amount: Number(amountStr), unit },
-          });
-        }}
-        locale={locale}
-        placeholder="Buscar dosis…"
-        disabled={disabled}
-        emptyLabel="Seleccionar dosis…"
-      />
-
+        >
+          <option value="">Seleccione la unidad</option>
+          {[...catalog.doseUnits, manual].map((entry) => (
+            <option key={entry.code} value={entry.code}>
+              {labelFor(entry, locale)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {input.unit === customCode && (
+        <label className="text-xs font-semibold sm:col-span-2">
+          Unidad personalizada
+          <input
+            className={field}
+            value={input.custom ?? ""}
+            disabled={disabled}
+            maxLength={48}
+            onChange={(e) => onChange(doseChange(value, { ...input, custom: e.target.value }))}
+          />
+        </label>
+      )}
+      {value.legacyDose && (
+        <p className="text-xs sm:col-span-2">Dosis registrada · {value.legacyDose}</p>
+      )}
+      {error && (
+        <p className="text-xs text-amber-800 sm:col-span-2" role="status">
+          {error}
+        </p>
+      )}
       <CatalogCombobox
         id={`${idPrefix}-frequency`}
         data-testid="posology-frequency"
         label="Frecuencia"
-        entries={catalog.frequencies}
-        valueCode={freqCode || null}
+        entries={[...catalog.frequencies, manual]}
+        valueCode={customFrequency ? customCode : freqCode || null}
         onChangeCode={(code) => {
-          if (!code) {
-            onChange({
-              ...value,
-              frequency: null,
-              asNeeded: undefined,
-            });
-            return;
-          }
-          if (code === "PRN") {
-            onChange({
-              ...value,
-              frequency: { kind: "CUSTOM", code: "PRN" },
-              asNeeded: { conditionCode: "as_needed" },
-            });
-            return;
-          }
           onChange({
             ...value,
-            frequency: frequencySpecFromCode(code),
-            asNeeded: undefined,
+            customFrequency: code === customCode,
+            frequency:
+              code === customCode
+                ? { kind: "CUSTOM", code: "" }
+                : code
+                  ? frequencySpecFromCode(code)
+                  : null,
+            asNeeded: code === "PRN" ? { conditionCode: "as_needed" } : undefined,
           });
         }}
         locale={locale}
@@ -139,12 +159,18 @@ export function PosologyFields({
         id={`${idPrefix}-duration`}
         data-testid="posology-duration"
         label="Duración"
-        entries={catalog.durations}
-        valueCode={durCode || null}
+        entries={[...catalog.durations, manual]}
+        valueCode={customDuration ? customCode : durCode || null}
         onChangeCode={(code) => {
           onChange({
             ...value,
-            duration: code ? durationSpecFromCode(code) : null,
+            customDuration: code === customCode,
+            duration:
+              code === customCode
+                ? { kind: "CUSTOM", code: "" }
+                : code
+                  ? durationSpecFromCode(code)
+                  : null,
           });
         }}
         locale={locale}
@@ -153,11 +179,51 @@ export function PosologyFields({
         emptyLabel="Seleccionar duración…"
       />
 
+      {customFrequency && (
+        <label className="block text-xs font-semibold">
+          Frecuencia personalizada
+          <input
+            className={field}
+            value={value.frequency?.kind === "CUSTOM" ? value.frequency.code : ""}
+            maxLength={160}
+            disabled={disabled}
+            onChange={(e) =>
+              onChange({
+                ...value,
+                customFrequency: true,
+                frequency: { kind: "CUSTOM", code: e.target.value },
+              })
+            }
+          />
+        </label>
+      )}
+      {customDuration && (
+        <label className="block text-xs font-semibold">
+          Duración personalizada
+          <input
+            className={field}
+            value={value.duration?.kind === "CUSTOM" ? value.duration.code : ""}
+            maxLength={160}
+            disabled={disabled}
+            onChange={(e) =>
+              onChange({
+                ...value,
+                customDuration: true,
+                duration: { kind: "CUSTOM", code: e.target.value },
+              })
+            }
+          />
+        </label>
+      )}
       <CatalogCombobox
         id={`${idPrefix}-route`}
         data-testid="posology-route"
         label="Vía"
-        entries={catalog.routes}
+        entries={
+          value.route && !catalog.routes.some((r) => r.code === value.route)
+            ? [...catalog.routes, { code: value.route, labelEs: value.route, labelEn: value.route }]
+            : catalog.routes
+        }
         valueCode={value.route}
         onChangeCode={(code) => onChange({ ...value, route: code })}
         locale={locale}

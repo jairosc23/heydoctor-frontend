@@ -36,6 +36,7 @@ export const DOSE_UNITS: CatalogEntry[] = [
   { code: "vial", labelEs: "vial", labelEn: "vial" },
   { code: "sachet", labelEs: "sobre", labelEn: "sachet" },
   { code: "patch", labelEs: "parche", labelEn: "patch" },
+  { code: "spray", labelEs: "pulverización", labelEn: "spray" },
   { code: "application", labelEs: "aplicación", labelEn: "application" },
 ];
 
@@ -73,6 +74,9 @@ export const FREQUENCIES: CatalogEntry[] = [
   { code: "SATURDAY_ONLY", labelEs: "Solo sábados", labelEn: "Saturdays only" },
   { code: "EVERY_2_WEEKS", labelEs: "Cada 15 días", labelEn: "Every 2 weeks" },
   { code: "MONTHLY", labelEs: "Cada mes", labelEn: "Monthly" },
+  { code: "MORNING", labelEs: "En la mañana", labelEn: "In the morning" },
+  { code: "AFTERNOON", labelEs: "En la tarde", labelEn: "In the afternoon" },
+  { code: "NIGHT", labelEs: "En la noche", labelEn: "At night" },
   { code: "PRN", labelEs: "PRN (según necesidad)", labelEn: "PRN (as needed)" },
 ];
 
@@ -88,7 +92,8 @@ export const DURATIONS: CatalogEntry[] = [
   { code: "MONTHS_3", labelEs: "3 meses", labelEn: "3 months" },
   { code: "WEEKS_6", labelEs: "6 semanas", labelEn: "6 weeks" },
   { code: "MONTHS_2", labelEs: "2 meses", labelEn: "2 months" },
-  { code: "CONTINUOUS", labelEs: "Continuo", labelEn: "Continuous" },
+  { code: "MONTHS_6", labelEs: "6 meses", labelEn: "6 months" },
+  { code: "CONTINUOUS", labelEs: "Permanente", labelEn: "Permanent" },
   { code: "UNTIL_ORDER", labelEs: "Hasta nuevo control", labelEn: "Until further notice" },
 ];
 
