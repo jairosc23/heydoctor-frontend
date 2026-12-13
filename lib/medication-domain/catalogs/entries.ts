@@ -24,6 +24,12 @@ export const DOSE_FORMS: CatalogEntry[] = [
   { code: "patch", labelEs: "Parche", labelEn: "Patch" },
   { code: "pessary", labelEs: "Óvulo", labelEn: "Pessary" },
   { code: "suppository", labelEs: "Supositorio", labelEn: "Suppository" },
+  { code: "shampoo", labelEs: "Champú", labelEn: "Shampoo" },
+  { code: "lacquer", labelEs: "Laca ungueal", labelEn: "Nail lacquer" },
+  { code: "vaginal-tablet", labelEs: "Comprimido vaginal", labelEn: "Vaginal tablet" },
+  { code: "nebulizer", labelEs: "Preparación para nebulización", labelEn: "Nebulizer preparation" },
+  { code: "enema", labelEs: "Enema", labelEn: "Enema" },
+  { code: "solution", labelEs: "Solución", labelEn: "Solution" },
 ];
 
 export const DOSE_UNITS: CatalogEntry[] = [
