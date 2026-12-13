@@ -5,8 +5,8 @@ import {searchNativeCatalog} from "./heydoctor-native-catalog";
 import {reviewedDrafts} from "./heydoctor-reviewed-catalog";
 
 test("native formulations preserve unique identifiers and complete fields",()=>{
- assert.equal(pharmaDraftPresentations.length,371);
- assert.equal(new Set(pharmaDraftPresentations.map(p=>p.id)).size,371);
+ assert.equal(pharmaDraftPresentations.length,536);
+ assert.equal(new Set(pharmaDraftPresentations.map(p=>p.id)).size,536);
  for(const p of pharmaDraftPresentations){
   assert.ok(p.ingredient && p.strength && p.form && p.route);
   assert.ok(!p.label.includes("undefined"));
@@ -47,4 +47,12 @@ test("bulk native draft formulations remain searchable without implying market a
  assert.ok(searchPharmaDrafts("ketoconazol 2 %").some(p=>p.form==="cream" && p.route==="topical"));
  assert.ok(searchPharmaDrafts("irbesartan 150 mg").some(p=>p.strength==="150 mg"));
  assert.ok(searchNativeCatalog("medication","ambroxol").length>0);
+});
+
+test("RC71 expanded presentations preserve draft identity and searchable clinical fields",()=>{
+ assert.equal(pharmaDraftPresentations.length,536);
+ assert.equal(new Set(pharmaDraftPresentations.map(p=>p.id)).size,536);
+ assert.ok(searchPharmaDrafts("cefalexina 250 mg").some(p=>p.strength==="250 mg/5 mL"));
+ assert.ok(searchPharmaDrafts("ketoconazol 2 %").some(p=>p.form==="shampoo"));
+ assert.ok(searchPharmaDrafts("salbutamol 5 mg").some(p=>p.form==="nebulizer"));
 });
