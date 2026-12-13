@@ -322,7 +322,7 @@ const groups: readonly (readonly [string,string,readonly Row[]])[] = [
  ["rc71-simeticona","Simeticona",[["capsule-oral-125-mg","125 mg","capsule","oral"]]],
  ["rc71-nitrofurantoina","Nitrofurantoína",[["suspension-oral-25-mg-5-ml","25 mg/5 mL","suspension","oral"]]],
  ["rc71-trimetoprima-sulfametoxazol","Trimetoprima / sulfametoxazol",[["tablet-oral-80-mg-400-mg","80 mg / 400 mg","tablet","oral"],["tablet-oral-160-mg-800-mg","160 mg / 800 mg","tablet","oral"]]],
- ["rc71-trimetoprima-sulfametoxazol","Trimetoprima / sulfametoxazol",[["suspension-oral-40-mg-200-mg-por-5-ml","40 mg / 200 mg por 5 mL","suspension","oral"]]]
+ ["rc71-trimetoprima-sulfametoxazol","Trimetoprima / sulfametoxazol",[["suspension-oral-40-mg-200-mg-por-5-ml","40 mg / 200 mg por 5 mL","suspension","oral"]]],
   // Cross-checked against public ISP product fichas (form/strength only).
   // These remain HeyDoctor draft aids: no stock, prescribing, or dispensing status is inferred.
   // Metamizol suppository: ISP F-2571/24. Apixaban: F-27640/23 (2.5 mg), F-26981/22 (5 mg).
