@@ -335,5 +335,24 @@ export function searchPharmaDrafts(q:string): PharmaDraftPresentation[] {
   const t=norm(q.slice(0,128)); if(t.length<2) return [];
   const ids=new Set(pharmaDraftPresentations.map(p=>p.id));
   const extra: PharmaDraftPresentation[]=reviewedDrafts("medication").filter(r=>!ids.has(r.id)).map(r=>({id:r.id,ingredient:r.ingredient!,strength:r.strength!,form:r.form!,route:r.route!,label:r.label,draftLabel:r.label}));
-  return [...pharmaDraftPresentations,...extra].filter(p=>t.split(/\s+/).every(token=>/^\d+(?:,\d+)?$/.test(token) ? (norm(p.strength).match(/\d+(?:,\d+)?/g)?.some(value=>value===token) ?? false) : norm(p.label+" "+p.route).includes(token))).slice(0,25);
+  const tokens=t.replace(/\//g," ").split(/\s+/).filter(Boolean);
+  const quantities=t.match(/\d+(?:,\d+)?/g) ?? [];
+  return [...pharmaDraftPresentations,...extra].filter(p=>{
+    const label=norm(p.label+" "+p.route);
+    if(!tokens.filter(token=>!/^\d+(?:,\d+)?$/.test(token)).every(token=>label.includes(token))) return false;
+    if(!quantities.length) return true;
+    const ingredients=norm(p.ingredient).split(/\s*\/\s*/);
+    const strength=norm(p.strength);
+    // A strength-qualified query must name every component of a combination.
+    // Otherwise the quantity could belong to a different active ingredient.
+    if(ingredients.length>1){
+      if(!ingredients.every(name=>t.includes(name))) return false;
+      // Match ordered complete component quantities, not arbitrary numeric tokens.
+      const parts=strength.match(/\d+(?:,\d+)?/g) ?? [];
+      return quantities.length===parts.length && quantities.every((q,i)=>q===parts[i]);
+    }
+    // The first quantity is the numerator; a volume denominator alone is not a strength.
+    const parts=strength.match(/\d+(?:,\d+)?/g) ?? [];
+    return quantities.length<=parts.length && quantities.every((q,i)=>q===parts[i]);
+  }).slice(0,25);
 }

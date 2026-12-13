@@ -56,3 +56,13 @@ test("RC71 expanded presentations preserve draft identity and searchable clinica
  assert.ok(searchPharmaDrafts("ketoconazol 2 %").some(p=>p.form==="shampoo"));
  assert.ok(searchPharmaDrafts("salbutamol 5 mg").some(p=>p.form==="nebulizer"));
 });
+
+test("strength-qualified combination searches cannot attribute another ingredient's strength",()=>{
+ assert.equal(searchPharmaDrafts("metformina 50 mg").length,0);
+ assert.ok(searchPharmaDrafts("metformina 500 mg").every(p=>p.ingredient==="Metformina" && p.strength==="500 mg"));
+ assert.ok(searchPharmaDrafts("sitagliptina metformina 50/500").some(p=>p.strength==="50 mg / 500 mg"));
+ assert.equal(searchPharmaDrafts("sitagliptina metformina 500/50").length,0);
+ assert.equal(searchPharmaDrafts("sitagliptina metformina 50 mg").length,0);
+ assert.equal(searchPharmaDrafts("ambroxol 5 mg").length,0);
+ assert.ok(searchPharmaDrafts("ambroxol 15 mg/5 mL").some(p=>p.strength==="15 mg/5 mL"));
+});
