@@ -59,7 +59,7 @@ export function HeyDoctorPharmaV2({disabled,onSelect}:{disabled:boolean;onSelect
    </select>
   </label>
   <input type="search" maxLength={128} aria-label="Buscar presentación o marca" placeholder="Principio activo, concentración o marca…" value={q} disabled={disabled} onChange={e=>{setQ(e.target.value);setSelected(null);clearBrand();}} className="w-full rounded border px-2 py-1.5 text-sm"/>
-  {country==="CL"&&<NationalPrivateReference domain="medication" disabled={disabled}/>}
+  <NationalPrivateReference domain="medication" disabled={disabled} onUse={row=>onSelect({label:row.label})}/>
   {country==="CL" && <details className="rounded border p-2 text-xs">
     <summary className="cursor-pointer font-medium">Referencia ISP privada · {privateRows.length.toLocaleString("es-CL")} registros</summary>
     <p className="my-2">Consulta local del archivo propio del profesional. No se envía al servidor, no se conserva al cerrar la ficha y no constituye catálogo autorizado. Verifique vigencia, formulación, restricciones y derechos de uso en la fuente oficial.</p>

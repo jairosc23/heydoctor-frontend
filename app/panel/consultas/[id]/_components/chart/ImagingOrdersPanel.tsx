@@ -105,7 +105,7 @@ function ImagingDraft({consultationId}:{consultationId:string}) {
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {!available && <button type="button" disabled={busy} onClick={()=>setRevision(n=>n+1)} className="text-sm font-medium text-primary">Actualizar disponibilidad</button>}
     {available && <>
-      <p className="text-xs text-slate-500">Indicación manual por el médico. El catálogo nacional aún no está habilitado.</p>
+      <p className="text-xs text-slate-500">Indicación manual por el médico. La referencia FONASA copia el nombre del estudio; región, lateralidad y detalles los completa el médico.</p>
       <HeyDoctorCatalogSearch domain="imaging" disabled={busy || full || Boolean(study.trim())} onSelect={item=>{if(!study.trim()) { const selectedRegion=region.trim() ? region : item.region ?? "";
         setStudy(item.label); setRegion(selectedRegion); setReferenceDraft(null);
         if(!selectedRegion.trim()) regionField.current?.focus();

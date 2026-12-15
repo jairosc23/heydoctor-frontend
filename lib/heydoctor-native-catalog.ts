@@ -1,3 +1,4 @@
+import { ispFonasaDraftNames } from "./heydoctor-isp-fonasa-drafts";
 import { reviewedDrafts } from "./heydoctor-reviewed-catalog";
 /** Original HeyDoctor draft terminology; not an official registry or a clinical recommendation.
  * Stable internal IDs; no external codes or copied external descriptions.
@@ -2941,6 +2942,12 @@ export function searchNativeCatalog(domain:NativeCatalogDomain, query:string): N
   const base: NativeCatalogItem[]=names[domain].map(([id,label,region])=>({id:prefixes[domain]+"-"+id,label,...(region?{region}:{})}));
   const ids=new Set(base.map(r=>r.id));
   const labels=new Set(base.map(r=>norm(r.label+" "+(r.region??""))));
+  for(const [id,label] of ispFonasaDraftNames[domain]){
+    const row={id:prefixes[domain]+"-"+id,label};
+    const key=norm(row.label);
+    if(ids.has(row.id)||labels.has(key)) continue;
+    ids.add(row.id); labels.add(key); base.push(row);
+  }
   const extra=domain==="medication"?[]:reviewedDrafts(domain).filter(r=>!ids.has(r.id)&&!labels.has(norm(r.label+" "+(r.region??"")))).map(r=>({id:r.id,label:r.domain==="laboratory"?r.label+" · "+r.specimen:r.label,...(r.region?{region:r.region}:{})}));
   return [...base,...extra].filter(row=>tokens.every(token=>norm(row.label+" "+row.id+" "+(row.region??"")).includes(token))).slice(0,25);
 }
